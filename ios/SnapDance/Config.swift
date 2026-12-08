@@ -11,9 +11,9 @@ enum SDConfig {
 
     /// Страницы сайта на языке приложения: /privacy (es), /en/privacy, /ru/privacy.
     static var langPrefix: String { appLang == .es ? "" : "/" + serverLang }
-    static var privacyURL: URL { URL(string: "https://snapdance.us\(langPrefix)/privacy")! }
-    static var termsURL: URL { URL(string: "https://snapdance.us\(langPrefix)/terms")! }
-    static var reportURL: URL { URL(string: "https://snapdance.us\(langPrefix)/report")! }
+    static var privacyURL: URL { URL(string: "https://snapdance.us\(langPrefix)/privacy?app=1")! }
+    static var termsURL: URL { URL(string: "https://snapdance.us\(langPrefix)/terms?app=1")! }
+    static var reportURL: URL { URL(string: "https://snapdance.us\(langPrefix)/report?app=1")! }
     static let trendsURL = URL(string: "https://www.tiktok.com/tag/dancechallenge")!
 
     /// Максимальная длина ролика-образца, секунды (длиннее — обрезаем сами).
@@ -93,9 +93,6 @@ private let STR: [Lang: [String: String]] = [
         "wallet": "Рубины", "balance": "Баланс", "buy": "Купить рубины", "buy.need": "Нужно {n} 💎, у вас {m} 💎.",
         "buy.ok": "Начислено {n} 💎", "buy.pending": "Покупка ожидает подтверждения.", "buy.fail": "Покупка не прошла: {e}",
         "buy.load": "Загружаем цены App Store…", "buy.none": "Покупки пока недоступны. Попробуйте позже.",
-        "code": "Ваш код", "code.hint": "По этому коду вход с любого устройства и на сайте snapdance.us. Сохраните его.",
-        "code.copy": "Скопировать", "code.copied": "Код скопирован", "code.enter": "У меня уже есть код", "code.ph": "SD-XXXX-XXXX-XXXX", "code.login": "Войти",
-        "code.bad": "Код не найден.", "logout": "Выйти", "logout.q": "Выйти? Без кода вы потеряете доступ к рубинам.",
         "privacy": "Конфиденциальность", "terms": "Условия", "report": "Пожаловаться на видео", "close": "Закрыть", "cancel": "Отмена", "ok": "OK",
         "videos7": "Видео хранится 7 дней",
         "pack.videos": "{v} до 15 сек", "hero.a": "Одно фото — ", "hero.b": "танец под тренд", "hero.c": "как снятый на телефон", "hero.p": "Загрузите фото, выберите танец и нажмите одну кнопку. Через несколько минут — вертикальное видео для TikTok.", "hero.cta": "Сделать свой танец",
@@ -125,9 +122,6 @@ private let STR: [Lang: [String: String]] = [
         "wallet": "Рубіни", "balance": "Баланс", "buy": "Купити рубіни", "buy.need": "Потрібно {n} 💎, у вас {m} 💎.",
         "buy.ok": "Нараховано {n} 💎", "buy.pending": "Покупка очікує підтвердження.", "buy.fail": "Покупка не пройшла: {e}",
         "buy.load": "Завантажуємо ціни App Store…", "buy.none": "Покупки поки недоступні. Спробуйте пізніше.",
-        "code": "Ваш код", "code.hint": "За цим кодом вхід із будь-якого пристрою та на сайті snapdance.us. Збережіть його.",
-        "code.copy": "Скопіювати", "code.copied": "Код скопійовано", "code.enter": "У мене вже є код", "code.ph": "SD-XXXX-XXXX-XXXX", "code.login": "Увійти",
-        "code.bad": "Код не знайдено.", "logout": "Вийти", "logout.q": "Вийти? Без коду ви втратите доступ до рубінів.",
         "privacy": "Конфіденційність", "terms": "Умови", "report": "Поскаржитися на відео", "close": "Закрити", "cancel": "Скасувати", "ok": "OK",
         "videos7": "Відео зберігається 7 днів",
         "pack.videos": "{v} до 15 сек", "hero.a": "Одне фото — ", "hero.b": "танець під тренд", "hero.c": "наче знятий на телефон", "hero.p": "Завантажте фото, виберіть танець і натисніть одну кнопку. За кілька хвилин — вертикальне відео для TikTok.", "hero.cta": "Зробити свій танець",
@@ -157,9 +151,6 @@ private let STR: [Lang: [String: String]] = [
         "wallet": "Rubine", "balance": "Guthaben", "buy": "Rubine kaufen", "buy.need": "Du brauchst {n} 💎, du hast {m} 💎.",
         "buy.ok": "+{n} 💎 gutgeschrieben", "buy.pending": "Der Kauf wartet auf Bestätigung.", "buy.fail": "Kauf fehlgeschlagen: {e}",
         "buy.load": "App-Store-Preise werden geladen…", "buy.none": "Käufe sind gerade nicht verfügbar. Versuche es später.",
-        "code": "Dein Code", "code.hint": "Mit diesem Code meldest du dich auf jedem Gerät und auf snapdance.us an. Bewahre ihn gut auf.",
-        "code.copy": "Kopieren", "code.copied": "Code kopiert", "code.enter": "Ich habe schon einen Code", "code.ph": "SD-XXXX-XXXX-XXXX", "code.login": "Anmelden",
-        "code.bad": "Code nicht gefunden.", "logout": "Abmelden", "logout.q": "Abmelden? Ohne den Code verlierst du den Zugriff auf deine Rubine.",
         "privacy": "Datenschutz", "terms": "Bedingungen", "report": "Video melden", "close": "Schließen", "cancel": "Abbrechen", "ok": "OK",
         "videos7": "Das Video wird 7 Tage gespeichert",
         "pack.videos": "{v} bis 15 s", "hero.a": "Ein Foto — ", "hero.b": "ein Trend-Tanz", "hero.c": "wie mit dem Handy gefilmt", "hero.p": "Lade ein Foto hoch, wähle einen Tanz und tippe auf einen Button. In wenigen Minuten hast du ein Hochformat-Video für TikTok.", "hero.cta": "Meinen Tanz erstellen",
@@ -189,9 +180,6 @@ private let STR: [Lang: [String: String]] = [
         "wallet": "Rubis", "balance": "Solde", "buy": "Acheter des rubis", "buy.need": "Il te faut {n} 💎, tu as {m} 💎.",
         "buy.ok": "+{n} 💎 ajoutés", "buy.pending": "L'achat attend une validation.", "buy.fail": "Échec de l'achat : {e}",
         "buy.load": "Chargement des prix App Store…", "buy.none": "Les achats ne sont pas disponibles pour le moment. Réessaie plus tard.",
-        "code": "Ton code", "code.hint": "Ce code te permet de te connecter sur n'importe quel appareil et sur snapdance.us. Garde-le bien.",
-        "code.copy": "Copier", "code.copied": "Code copié", "code.enter": "J'ai déjà un code", "code.ph": "SD-XXXX-XXXX-XXXX", "code.login": "Se connecter",
-        "code.bad": "Code introuvable.", "logout": "Se déconnecter", "logout.q": "Se déconnecter ? Sans le code, tu perdras l'accès à tes rubis.",
         "privacy": "Confidentialité", "terms": "Conditions", "report": "Signaler une vidéo", "close": "Fermer", "cancel": "Annuler", "ok": "OK",
         "videos7": "La vidéo est conservée 7 jours",
         "pack.videos": "{v} jusqu'à 15 s", "hero.a": "Une photo — ", "hero.b": "une danse tendance", "hero.c": "comme filmée au téléphone", "hero.p": "Envoie une photo, choisis une danse et appuie sur un bouton. En quelques minutes, tu as une vidéo verticale prête pour TikTok.", "hero.cta": "Créer ma danse",
@@ -221,9 +209,6 @@ private let STR: [Lang: [String: String]] = [
         "wallet": "Rubiner", "balance": "Saldo", "buy": "Köp rubiner", "buy.need": "Du behöver {n} 💎, du har {m} 💎.",
         "buy.ok": "+{n} 💎 tillagda", "buy.pending": "Köpet väntar på godkännande.", "buy.fail": "Köpet misslyckades: {e}",
         "buy.load": "Laddar App Store-priser…", "buy.none": "Köp är inte tillgängliga just nu. Försök senare.",
-        "code": "Din kod", "code.hint": "Med den här koden loggar du in på alla enheter och på snapdance.us. Spara den.",
-        "code.copy": "Kopiera", "code.copied": "Koden kopierad", "code.enter": "Jag har redan en kod", "code.ph": "SD-XXXX-XXXX-XXXX", "code.login": "Logga in",
-        "code.bad": "Koden hittades inte.", "logout": "Logga ut", "logout.q": "Logga ut? Utan koden förlorar du åtkomsten till dina rubiner.",
         "privacy": "Integritet", "terms": "Villkor", "report": "Anmäl en video", "close": "Stäng", "cancel": "Avbryt", "ok": "OK",
         "videos7": "Videon sparas i 7 dagar",
         "pack.videos": "{v} upp till 15 s", "hero.a": "Ett foto — ", "hero.b": "en trenddans", "hero.c": "som filmad med mobilen", "hero.p": "Ladda upp ett foto, välj en dans och tryck på en knapp. Om några minuter har du en stående video klar för TikTok.", "hero.cta": "Skapa min dans",
@@ -253,9 +238,6 @@ private let STR: [Lang: [String: String]] = [
         "wallet": "Rubíes", "balance": "Saldo", "buy": "Comprar rubíes", "buy.need": "Hacen falta {n} 💎, tienes {m} 💎.",
         "buy.ok": "+{n} 💎 añadidos", "buy.pending": "La compra está pendiente de aprobación.", "buy.fail": "La compra no se completó: {e}",
         "buy.load": "Cargando precios de App Store…", "buy.none": "Las compras no están disponibles ahora. Inténtalo más tarde.",
-        "code": "Tu código", "code.hint": "Con este código entras desde cualquier dispositivo y en snapdance.us. Guárdalo.",
-        "code.copy": "Copiar", "code.copied": "Código copiado", "code.enter": "Ya tengo un código", "code.ph": "SD-XXXX-XXXX-XXXX", "code.login": "Entrar",
-        "code.bad": "Código no encontrado.", "logout": "Salir", "logout.q": "¿Salir? Sin el código perderás el acceso a tus rubíes.",
         "privacy": "Privacidad", "terms": "Términos", "report": "Denunciar un vídeo", "close": "Cerrar", "cancel": "Cancelar", "ok": "OK",
         "videos7": "El vídeo se guarda 7 días",
         "pack.videos": "{v} de hasta 15 s", "hero.a": "Una foto — ", "hero.b": "un baile de tendencia", "hero.c": "como grabado con el móvil", "hero.p": "Sube una foto, elige un baile y pulsa un botón. En unos minutos tienes un vídeo vertical listo para TikTok.", "hero.cta": "Crear mi baile",
@@ -285,9 +267,6 @@ private let STR: [Lang: [String: String]] = [
         "wallet": "Rubies", "balance": "Balance", "buy": "Buy rubies", "buy.need": "You need {n} 💎, you have {m} 💎.",
         "buy.ok": "+{n} 💎 added", "buy.pending": "The purchase is waiting for approval.", "buy.fail": "Purchase failed: {e}",
         "buy.load": "Loading App Store prices…", "buy.none": "Purchases aren't available right now. Try later.",
-        "code": "Your code", "code.hint": "Use this code to sign in on any device and on snapdance.us. Keep it safe.",
-        "code.copy": "Copy", "code.copied": "Code copied", "code.enter": "I already have a code", "code.ph": "SD-XXXX-XXXX-XXXX", "code.login": "Sign in",
-        "code.bad": "Code not found.", "logout": "Sign out", "logout.q": "Sign out? Without the code you'll lose access to your rubies.",
         "privacy": "Privacy", "terms": "Terms", "report": "Report a video", "close": "Close", "cancel": "Cancel", "ok": "OK",
         "videos7": "The video is kept for 7 days",
         "pack.videos": "{v} up to 15 s", "hero.a": "One photo — ", "hero.b": "a trending dance", "hero.c": "that looks shot on a phone", "hero.p": "Upload a photo, pick a dance and tap one button. In a few minutes you get a vertical video ready for TikTok.", "hero.cta": "Make my dance",

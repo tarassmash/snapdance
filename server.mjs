@@ -164,7 +164,7 @@ async function falFetch(url, opts = {}) {
   const res = await fetch(url, {
     ...opts,
     // результаты нейросети в облаке fal.ai удаляются сами через KEEP_DAYS дней
-    headers: { authorization: "Key " + falKey(), "content-type": "application/json", "X-Fal-Object-Lifecycle-Preference": JSON.stringify({ expiration_duration_seconds: KEEP_DAYS * 86400 }), ...opts.headers || {} }
+    headers: { authorization: "Key " + falKey(), "content-type": "application/json", "X-Fal-Store-IO": "0", "X-Fal-Object-Lifecycle-Preference": JSON.stringify({ expiration_duration_seconds: KEEP_DAYS * 86400 }), ...opts.headers || {} }
   });
   const text = await res.text();
   let data;
@@ -1305,12 +1305,20 @@ var summary = (j) => ({
   partial: j.status === "done" && j.notes?.length ? "\u0427\u0430\u0441\u0442\u044C \u0448\u0430\u0433\u043E\u0432 \u043D\u0435 \u0441\u0440\u0430\u0431\u043E\u0442\u0430\u043B\u0430 \u2014 \u0438\u0445 \u0441\u0442\u043E\u0438\u043C\u043E\u0441\u0442\u044C \u0432\u0435\u0440\u043D\u0443\u043B\u0438." : ""
 });
 var mine = (key) => db.jobs.filter((j) => j.key === key).slice(0, 60).map(summary);
-function remove(key, id) {
+function remove(key, id, withSources = false) {
   const j = db.jobs.find((x) => x.id === id && x.key === key);
   if (!j) throw new UserError("\u0412\u0438\u0434\u0435\u043E \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u043E.", 404);
   if (j.status === "working") throw new UserError("\u0414\u043E\u0436\u0434\u0438\u0442\u0435\u0441\u044C \u043E\u043A\u043E\u043D\u0447\u0430\u043D\u0438\u044F \u0433\u0435\u043D\u0435\u0440\u0430\u0446\u0438\u0438.");
   removeMedia(`sd-${j.id}`);
   db.jobs = db.jobs.filter((x) => x !== j);
+  // из приложения: вместе с видео сразу удаляем исходные фото и ролик, если они не нужны другим задачам
+  if (withSources) for (const [file, u] of Object.entries(db.uploads)) {
+    const mine2 = j.photos?.includes(u.path) || j.ref === u.path;
+    if (mine2 && !db.jobs.some((x) => x.photos?.includes(u.path) || x.ref === u.path)) {
+      fs4.rmSync(fileOf(u.path), { force: true });
+      delete db.uploads[file];
+    }
+  }
   save();
 }
 function cleanup() {
@@ -2151,7 +2159,7 @@ var routes = {
   },
   "POST /api/jobs/delete": async (req, res) => {
     const k = clientKey(req);
-    remove(k, (await body(req)).id);
+    remove(k, (await body(req)).id, /SnapDanceApp/.test(String(req.headers["x-client"] || "")));
     json(res, { ok: true });
   },
   "POST /api/caption": async (req, res) => {
@@ -2491,9 +2499,11 @@ var LEGAL = {
     privacy: ["Política de privacidad", [
       ["Qué datos usamos", "Las fotos y vídeos que subes para crear tu vídeo, el vídeo terminado, tu código personal y tu saldo de rubíes. No pedimos nombre ni contraseña."],
       ["Para qué", "Solo para crear tu vídeo de baile. Las fotos y vídeos se envían a proveedores de IA (fal.ai) únicamente para la generación."],
-      ["Cuánto tiempo", "Las fotos y vídeos de referencia se borran automáticamente a los 3 días. Los vídeos terminados se guardan 7 días para que los descargues y después se borran de nuestro servidor y del de nuestro proveedor de IA."],
-      ["Pagos", "Los pagos los procesa Stripe. No vemos ni guardamos los datos de tu tarjeta; solo recibimos el correo electrónico del recibo."],
-      ["Cookies y analítica", "Usamos almacenamiento local para recordar tu código e idioma, y herramientas de analítica (Google Analytics, píxeles de TikTok y Meta) para medir visitas y publicidad."],
+      ["Datos faciales", "Tus fotos y el vídeo de baile pueden mostrar caras. Las usamos solo como imágenes para generar el vídeo que pides. No hacemos reconocimiento ni identificación facial, no creamos ni guardamos plantillas faciales, no usamos la cámara TrueDepth y no usamos datos faciales para publicidad, analítica ni para entrenar modelos de IA."],
+      ["Quién recibe tus fotos y vídeos (IA de terceros)", "Nuestro servidor (snapdance.us, alojado en Railway) los envía a fal.ai (Features & Labels, Inc., EE. UU.), que ejecuta los modelos de IA Google Nano Banana Pro y Kling 2.6 (Kuaishou). La app de iOS pide tu permiso antes de la primera subida y puedes retirarlo en Ajustes. fal.ai trata los datos como nuestro proveedor según sus Términos y su Anexo de tratamiento de datos, que exigen a sus subencargados una protección no inferior. Pedimos a fal.ai que no guarde los datos de las solicitudes. Los términos de fal.ai le permiten usar datos de uso anonimizados o agregados para desarrollar sus servicios y modelos de IA. No vendemos tus datos ni los compartimos con nadie más, salvo obligación legal."],
+      ["Conservación y borrado de datos faciales", "Las fotos y vídeos de referencia se borran de nuestro servidor a los 3 días. Los vídeos terminados se borran a los 7 días; los archivos generados en fal.ai caducan a los 7 días. Al borrar un vídeo en la app de iOS también se borran al momento sus fotos y vídeo de origen. Nunca publicamos tus fotos o vídeos como ejemplos o anuncios sin tu permiso aparte. Podemos ver un vídeo terminado para atender una denuncia o una consulta de soporte."],
+      ["Pagos", "En la app de iOS las compras se hacen con las compras dentro de la app de Apple. En la web los pagos los procesa Stripe. No vemos ni guardamos los datos de tu tarjeta."],
+      ["Cookies y analítica", "Solo en la web (no en la app de iOS): Usamos almacenamiento local para recordar tu código e idioma, y herramientas de analítica (Google Analytics, píxeles de TikTok y Meta) para medir visitas y publicidad."],
       ["Tus derechos", "Puedes pedir que borremos tus datos escribiéndonos al correo de contacto del sitio."]
     ]],
     terms: ["Términos de uso", [
@@ -2509,9 +2519,11 @@ var LEGAL = {
     privacy: ["Privacy policy", [
       ["What we use", "The photos and videos you upload to create your video, the finished video, your personal code and your ruby balance. We don't ask for a name or password."],
       ["Why", "Only to create your dance video. Photos and videos are sent to AI providers (fal.ai) solely for generation."],
-      ["How long", "Photos and reference videos are deleted automatically after 3 days. Finished videos are kept for 7 days so you can download them, then deleted from our server and our AI provider's storage."],
-      ["Payments", "Payments are processed by Stripe. We never see or store your card details; we only receive the receipt email."],
-      ["Cookies and analytics", "We use local storage to remember your code and language, and analytics tools (Google Analytics, TikTok and Meta pixels) to measure visits and advertising."],
+      ["Face data", "Your photos and the dance video may show faces. We use them only as images to generate the video you asked for. We do not do face recognition or identification, we do not create or store faceprints or face templates, we do not use the TrueDepth camera, and we do not use face data for advertising, analytics or to train AI models."],
+      ["Who receives your photos and videos (third-party AI)", "Our server (snapdance.us, hosted by Railway) sends them to fal.ai (Features & Labels, Inc., USA), which runs the AI models Google Nano Banana Pro and Kling 2.6 (Kuaishou). The iOS app asks for your permission before the first upload, and you can withdraw it in Settings. fal.ai processes the data as our service provider under its Terms of Service and Data Processing Addendum, which require its subprocessors to give data protection no less protective than that addendum. We ask fal.ai not to store request data. fal.ai's terms allow it to use anonymized or aggregated usage data to develop its services and AI models. We do not sell your data or share it with anyone else, unless the law requires it."],
+      ["Retention and deletion of face data", "Uploaded photos and reference videos are deleted automatically from our server after 3 days. Finished videos are deleted after 7 days; generated files at fal.ai are set to expire after 7 days. Deleting a video in the iOS app also removes its source photos and reference video from our server right away. We never publish your photos or videos as examples or ads without your separate permission. We may view a finished video to handle a report or a support request."],
+      ["Payments", "In the iOS app, purchases are made with Apple In-App Purchase. On the website, payments are processed by Stripe. We never see or store your card details."],
+      ["Cookies and analytics", "On the website only (not in the iOS app): We use local storage to remember your code and language, and analytics tools (Google Analytics, TikTok and Meta pixels) to measure visits and advertising."],
       ["Your rights", "You can ask us to delete your data by writing to the contact email on the site."]
     ]],
     terms: ["Terms of use", [
@@ -2527,9 +2539,11 @@ var LEGAL = {
     privacy: ["Политика конфиденциальности", [
       ["Какие данные", "Фото и видео, которые вы загружаете для создания ролика, готовое видео, ваш личный код и баланс рубинов. Имя и пароль мы не спрашиваем."],
       ["Зачем", "Только чтобы сделать ваше танцевальное видео. Фото и видео передаются ИИ-провайдерам (fal.ai) исключительно для генерации."],
-      ["Как долго", "Фото и ролики-образцы автоматически удаляются через 3 дня. Готовые видео хранятся 7 дней, чтобы вы успели их скачать, затем удаляются с нашего сервера и из хранилища ИИ-провайдера."],
-      ["Оплата", "Платежи обрабатывает Stripe. Мы не видим и не храним данные карты; получаем только e-mail для чека."],
-      ["Cookies и аналитика", "Мы храним в браузере ваш код и язык и используем аналитику (Google Analytics, пиксели TikTok и Meta), чтобы измерять посещения и рекламу."],
+      ["Данные лица", "На ваших фото и ролике с танцем могут быть лица. Мы используем их только как изображения, чтобы сделать заказанное видео. Мы не распознаём и не идентифицируем лица, не создаём и не храним биометрические шаблоны, не используем камеру TrueDepth и не используем данные лица для рекламы, аналитики или обучения ИИ."],
+      ["Кто получает ваши фото и видео (сторонний ИИ)", "Наш сервер (snapdance.us, хостинг Railway) передаёт их в fal.ai (Features & Labels, Inc., США), где работают ИИ-модели Google Nano Banana Pro и Kling 2.6 (Kuaishou). Приложение iOS спрашивает разрешение до первой загрузки, его можно отозвать в настройках. fal.ai обрабатывает данные как наш подрядчик по своим Условиям и соглашению об обработке данных, которое требует от субподрядчиков не меньшей защиты. Мы просим fal.ai не сохранять данные запросов. Условия fal.ai разрешают ему использовать обезличенные или агрегированные данные об использовании для развития своих сервисов и ИИ-моделей. Мы не продаём ваши данные и не передаём их другим, кроме случаев, требуемых законом."],
+      ["Хранение и удаление данных лица", "Фото и ролики-образцы удаляются с нашего сервера через 3 дня. Готовые видео — через 7 дней; созданные файлы на fal.ai истекают через 7 дней. Удаление видео в приложении iOS сразу удаляет и исходные фото и ролик. Мы не публикуем ваши фото и видео как примеры или рекламу без отдельного разрешения. Мы можем посмотреть готовое видео, чтобы разобрать жалобу или обращение в поддержку."],
+      ["Оплата", "В приложении iOS покупки проходят через встроенные покупки Apple. На сайте платежи обрабатывает Stripe. Мы не видим и не храним данные карты."],
+      ["Cookies и аналитика", "Только на сайте (не в приложении iOS): Мы храним в браузере ваш код и язык и используем аналитику (Google Analytics, пиксели TikTok и Meta), чтобы измерять посещения и рекламу."],
       ["Ваши права", "Вы можете попросить удалить ваши данные, написав на контактную почту сайта."]
     ]],
     terms: ["Условия использования", [
@@ -2542,11 +2556,12 @@ var LEGAL = {
     ]]
   }
 };
+const fromApp = (req) => /[?&]app=1\b/.test(req.url || "");
 function legalPage(req, l, kind) {
   const [h, items] = LEGAL[l][kind], o = siteOrigin(req), pre = l === "es" ? "" : "/" + l;
   const back = { es: "← Volver a SnapDance", en: "← Back to SnapDance", ru: "← Назад в SnapDance" }[l];
   const contact = CONTACT ? `<p class="c">${{ es: "Contacto", en: "Contact", ru: "Контакт" }[l]}: <a href="mailto:${escH(CONTACT)}">${escH(CONTACT)}</a></p>` : "";
-  return `<!doctype html><html lang="${l}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escH(h)} — ${escH(BRAND)}</title><link rel="canonical" href="${escH(o + pre + "/" + kind)}">${HOME_LANGS.map((x) => `<link rel="alternate" hreflang="${x}" href="${escH(o + (x === "es" ? "" : "/" + x) + "/" + kind)}">`).join("")}<meta name="theme-color" content="#0c0b10"><style>body{margin:0;background:#0c0b10;color:#f2f0f7;font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:720px;margin:0 auto;padding:28px 18px 60px}a{color:#c6ff3d}h1{font-size:28px;line-height:1.2;margin:18px 0}h2{font-size:17px;margin:22px 0 4px}p{margin:0;color:#c9c5d6}.c{margin-top:28px}</style></head><body><main><a href="${HOME_PATH[l]}">${back}</a><h1>${escH(h)}</h1>${items.map(([t, p]) => `<h2>${escH(t)}</h2><p>${escH(p)}</p>`).join("")}${contact}</main></body></html>`;
+  return `<!doctype html><html lang="${l}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escH(h)} — ${escH(BRAND)}</title><link rel="canonical" href="${escH(o + pre + "/" + kind)}">${HOME_LANGS.map((x) => `<link rel="alternate" hreflang="${x}" href="${escH(o + (x === "es" ? "" : "/" + x) + "/" + kind)}">`).join("")}<meta name="theme-color" content="#0c0b10"><style>body{margin:0;background:#0c0b10;color:#f2f0f7;font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:720px;margin:0 auto;padding:28px 18px 60px}a{color:#c6ff3d}h1{font-size:28px;line-height:1.2;margin:18px 0}h2{font-size:17px;margin:22px 0 4px}p{margin:0;color:#c9c5d6}.c{margin-top:28px}</style></head><body><main>${fromApp(req) ? "" : `<a href="${HOME_PATH[l]}">${back}</a>`}<h1>${escH(h)}</h1>${items.map(([t, p]) => `<h2>${escH(t)}</h2><p>${escH(p)}</p>`).join("")}${contact}</main></body></html>`;
 }
 function sitemapXml(req) {
   const o = siteOrigin(req), d = new Date().toISOString().slice(0, 10);
@@ -2644,7 +2659,7 @@ var REPORT_TXT = {
 };
 function reportPage(req, l) {
   const T = REPORT_TXT[l], o = siteOrigin(req), pre = l === "es" ? "" : "/" + l;
-  return `<!doctype html><html lang="${l}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escH(T.title)} — ${escH(BRAND)}</title><link rel="canonical" href="${escH(o + pre + "/report")}"><meta name="theme-color" content="#0c0b10"><style>body{margin:0;background:#0c0b10;color:#f2f0f7;font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:640px;margin:0 auto;padding:28px 18px 60px}a{color:#c6ff3d}h1{font-size:26px;line-height:1.2;margin:18px 0 8px}p{color:#c9c5d6;margin:0 0 14px}form{display:grid;gap:14px;margin-top:10px}label{display:grid;gap:6px;font-weight:600;font-size:14px}input,select,textarea{font:inherit;color:inherit;background:#16141d;border:1px solid #2c2838;border-radius:12px;padding:11px 12px}button{font:700 16px system-ui,sans-serif;background:#c6ff3d;color:#10120a;border:0;border-radius:999px;padding:14px;cursor:pointer}#msg{font-weight:600}.ok{color:#5fe3a1}.err{color:#ff6b6b}.small{font-size:13.5px;color:#a29cb3}</style></head><body><main><a href="${HOME_PATH[l]}">${escH(T.back)}</a><h1>${escH(T.title)}</h1><p>${escH(T.intro)}</p><p class="small">${escH(T.owner)}</p>
+  return `<!doctype html><html lang="${l}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escH(T.title)} — ${escH(BRAND)}</title><link rel="canonical" href="${escH(o + pre + "/report")}"><meta name="theme-color" content="#0c0b10"><style>body{margin:0;background:#0c0b10;color:#f2f0f7;font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:640px;margin:0 auto;padding:28px 18px 60px}a{color:#c6ff3d}h1{font-size:26px;line-height:1.2;margin:18px 0 8px}p{color:#c9c5d6;margin:0 0 14px}form{display:grid;gap:14px;margin-top:10px}label{display:grid;gap:6px;font-weight:600;font-size:14px}input,select,textarea{font:inherit;color:inherit;background:#16141d;border:1px solid #2c2838;border-radius:12px;padding:11px 12px}button{font:700 16px system-ui,sans-serif;background:#c6ff3d;color:#10120a;border:0;border-radius:999px;padding:14px;cursor:pointer}#msg{font-weight:600}.ok{color:#5fe3a1}.err{color:#ff6b6b}.small{font-size:13.5px;color:#a29cb3}</style></head><body><main>${fromApp(req) ? "" : `<a href="${HOME_PATH[l]}">${escH(T.back)}</a>`}<h1>${escH(T.title)}</h1><p>${escH(T.intro)}</p><p class="small">${escH(T.owner)}</p>
 <form id="f"><label>${escH(T.link)}<input name="link" required maxlength="500"></label><label>${escH(T.email)}<input name="email" type="email" required maxlength="120"></label><label>${escH(T.reason)}<select name="reason">${Object.entries(T.reasons).map(([k, v]) => `<option value="${k}">${escH(v)}</option>`).join("")}</select></label><label>${escH(T.details)}<textarea name="details" rows="4" maxlength="1500"></textarea></label><button>${escH(T.send)}</button><p id="msg" role="status"></p></form>
 <script>document.getElementById("f").onsubmit=async e=>{e.preventDefault();const f=e.target,m=document.getElementById("msg"),b=f.querySelector("button");b.disabled=true;try{const r=await fetch("/api/report",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...Object.fromEntries(new FormData(f)),lang:${JSON.stringify(l)}})});if(!r.ok)throw 0;f.reset();m.className="ok";m.textContent=${JSON.stringify(T.ok)};}catch{m.className="err";m.textContent=${JSON.stringify(T.err)};b.disabled=false;}};</script></main></body></html>`;
 }

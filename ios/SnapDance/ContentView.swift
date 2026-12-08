@@ -44,6 +44,7 @@ struct ContentView: View {
             .sheet(isPresented: $showMine) { MyVideosView(close: { showMine = false }) }
             .sheet(isPresented: $showSettings) { SettingsView() }
             .sheet(isPresented: $model.showWallet) { WalletView() }
+            .sheet(isPresented: $model.showAIConsent) { AIConsentView() }
             .overlay(alignment: .bottom) { ToastView() }
         }
         .tint(SDConfig.lime)
@@ -53,6 +54,7 @@ struct ContentView: View {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-sdSettings") { showSettings = true }
             if ProcessInfo.processInfo.arguments.contains("-sdWallet") { model.showWallet = true }
+            if ProcessInfo.processInfo.arguments.contains("-sdConsent") { model.showAIConsent = true }
             if ProcessInfo.processInfo.arguments.contains("-sdGlasses") { model.place = "beach"; model.glasses = "aviator" }
             if ProcessInfo.processInfo.arguments.contains("-sdPhoto") {
                 // широкое фото 4000×3000 — проверка, что ячейка не раздвигает экран
@@ -448,10 +450,6 @@ struct WalletView: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
-    @State private var code = ""
-    @State private var codeError: String?
-    @State private var showCodeEntry = false
-    @State private var confirmLogout = false
 
     var body: some View {
         NavigationStack {
@@ -517,39 +515,6 @@ struct WalletView: View {
                         .disabled(store.buying != nil)
                     }
 
-                    if !model.key.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(L("code")).font(.headline)
-                            Text(model.key).font(.system(.title3, design: .monospaced).weight(.bold)).textSelection(.enabled).lineLimit(1).minimumScaleFactor(0.6)
-                            Text(L("code.hint")).font(.caption).foregroundStyle(SDConfig.muted)
-                            HStack {
-                                Button(L("code.copy")) { UIPasteboard.general.string = model.key; model.toast = L("code.copied") }
-                                Spacer()
-                                Button(L("logout"), role: .destructive) { confirmLogout = true }
-                            }
-                            .font(.subheadline.weight(.semibold))
-                        }
-                        .padding(14).background(SDConfig.panel, in: RoundedRectangle(cornerRadius: 16))
-                    }
-
-                    DisclosureGroup(L("code.enter"), isExpanded: $showCodeEntry) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            TextField(L("code.ph"), text: $code)
-                                .textInputAutocapitalization(.characters).autocorrectionDisabled()
-                                .font(.system(.body, design: .monospaced))
-                                .padding(12).background(SDConfig.panel2, in: RoundedRectangle(cornerRadius: 12))
-                            if let e = codeError { Text(e).font(.caption).foregroundStyle(.red) }
-                            Button(L("code.login")) {
-                                Task {
-                                    if await model.login(code: code) { codeError = nil; dismiss() } else { codeError = L("code.bad") }
-                                }
-                            }
-                            .buttonStyle(SecondaryButton())
-                        }
-                        .padding(.top, 8)
-                    }
-                    .tint(.white)
-
                     HStack(spacing: 16) {
                         Link(L("privacy"), destination: SDConfig.privacyURL)
                         Link(L("terms"), destination: SDConfig.termsURL)
@@ -563,10 +528,6 @@ struct WalletView: View {
             .navigationTitle(L("wallet"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("close")) { dismiss() } } }
-            .confirmationDialog(L("logout.q"), isPresented: $confirmLogout, titleVisibility: .visible) {
-                Button(L("logout"), role: .destructive) { model.logout() }
-                Button(L("cancel"), role: .cancel) {}
-            }
         }
         .preferredColorScheme(.dark)
         .presentationDetents([.large])
