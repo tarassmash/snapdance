@@ -377,6 +377,7 @@ def cmd_screenshots(shots: Path):
     step("Скриншоты версии")
     v = version(app)
     locs = version_locs(v)
+    review_details(v)
     for loc, l in locs.items():
         src = META.get("shotLocale", {}).get(loc, loc)
         files = sorted((shots / src).glob("*.png")) or sorted((shots / "en-US").glob("*.png"))
@@ -403,7 +404,7 @@ def cmd_screenshots(shots: Path):
         try:
             rs = call("GET", f"/v2/inAppPurchases/{iap['id']}/appStoreReviewScreenshot", ok404=True)
             if rs and rs.get("data"):
-                print(f"  {pid}: уже есть"); continue
+                call("DELETE", f"/v1/inAppPurchaseAppStoreReviewScreenshots/{rs['data']['id']}")
             upload("/v1/inAppPurchaseAppStoreReviewScreenshots", "inAppPurchaseV2", "inAppPurchases", iap["id"], review_shot, "inAppPurchaseAppStoreReviewScreenshots")
             print(f"  {pid}: загружен")
         except ASCError as e:
@@ -456,19 +457,16 @@ def cmd_submit(build_no, send=True):
     print("  ок")
 
     step("Данные для проверяющего")
-    code = os.environ.get("APPLE_REVIEW_CODE", "")
-    if not code:
-        print("  пропущено: контакт и заметки заполняются в App Store Connect вручную (без секрета APPLE_REVIEW_CODE)")
-    else:
-        review_details(v, code)
+    review_details(v)
     _after_review(app, v, send)
 
 
-def review_details(v, code):
-    # REVIEW_CONTACT = "Имя;Фамилия;+34 600 000 000;email@example.com"
-    c = [x.strip() for x in os.environ.get("REVIEW_CONTACT", "").split(";")] + ["", "", "", ""]
-    attrs = {"contactFirstName": c[0], "contactLastName": c[1], "contactPhone": c[2], "contactEmail": c[3] or "support@snapdance.us",
-             "demoAccountRequired": False, "notes": META["reviewNotes"].replace("{code}", code)}
+def review_details(v):
+    # Заметки обновляем всегда; контакт — только если задан секрет REVIEW_CONTACT = "Имя;Фамилия;телефон;email"
+    attrs = {"demoAccountRequired": False, "notes": META["reviewNotes"]}
+    c = [x.strip() for x in os.environ.get("REVIEW_CONTACT", "").split(";")]
+    if len(c) == 4 and all(c):
+        attrs.update(contactFirstName=c[0], contactLastName=c[1], contactPhone=c[2], contactEmail=c[3])
     rd = call("GET", f"/v1/appStoreVersions/{v['id']}/appStoreReviewDetail", ok404=True)
     if rd and rd.get("data"):
         call("PATCH", f"/v1/appStoreReviewDetails/{rd['data']['id']}", {"data": {"type": "appStoreReviewDetails", "id": rd["data"]["id"], "attributes": attrs}})

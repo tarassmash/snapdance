@@ -1,15 +1,38 @@
 import SwiftUI
 import UIKit
+import Security
 
-/// Состояние приложения: код SD-…, баланс, выбранные фото/ролик, задачи и их опрос.
+/// ID баланса хранится в Keychain: переживает переустановку приложения.
+enum KeyStore {
+    private static let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
+                                              kSecAttrService as String: "us.snapdance.app",
+                                              kSecAttrAccount as String: "balance-id"]
+    static func load() -> String {
+        var q = query
+        q[kSecReturnData as String] = true
+        var out: AnyObject?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return "" }
+        return String(data: d, encoding: .utf8) ?? ""
+    }
+    static func save(_ value: String) {
+        SecItemDelete(query as CFDictionary)
+        guard !value.isEmpty else { return }
+        var q = query
+        q[kSecValueData as String] = Data(value.utf8)
+        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        SecItemAdd(q as CFDictionary, nil)
+    }
+}
+
+/// Состояние приложения: ID баланса, баланс, выбранные фото/ролик, задачи и их опрос.
 @MainActor
 final class AppModel: ObservableObject {
     struct Photo { let data: Data; let image: UIImage; var path: String? }
     struct Ref { let url: URL; let seconds: Double; let thumb: UIImage?; var path: String? }
 
     @Published var config: AppConfig?
-    @Published var key: String = UserDefaults.standard.string(forKey: "sd-key") ?? "" {
-        didSet { API.shared.key = key; UserDefaults.standard.set(key, forKey: "sd-key") }
+    @Published var key: String = KeyStore.load() {
+        didSet { API.shared.key = key; KeyStore.save(key) }
     }
     @Published var credits = 0
     @Published var jobs: [Job] = []
@@ -26,6 +49,12 @@ final class AppModel: ObservableObject {
     @Published var consent = UserDefaults.standard.bool(forKey: "sd-consent") {
         didSet { UserDefaults.standard.set(consent, forKey: "sd-consent") }
     }
+
+    /// Разрешение отправлять фото и видео сторонним ИИ-сервисам (спрашиваем до первой загрузки).
+    @Published var aiConsent = UserDefaults.standard.bool(forKey: "sd-ai-consent-v1") {
+        didSet { UserDefaults.standard.set(aiConsent, forKey: "sd-ai-consent-v1") }
+    }
+    @Published var showAIConsent = false
 
     @Published var busyText: String?
     @Published var error: String?
@@ -86,25 +115,6 @@ final class AppModel: ObservableObject {
         if isNew { Task { await loadJobs() } }
     }
 
-    func login(code: String) async -> Bool {
-        let k = code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        guard !k.isEmpty else { return false }
-        let old = key
-        key = k
-        do {
-            credits = try await API.shared.me().credits
-            await loadJobs()
-            return true
-        } catch {
-            key = old
-            return false
-        }
-    }
-
-    func logout() {
-        key = ""; credits = 0; jobs = []
-    }
-
     // MARK: выбор фото и ролика
 
     func setPhoto(_ data: Data, slot: Int) {
@@ -134,6 +144,7 @@ final class AppModel: ObservableObject {
         guard ref != nil else { error = L("err.ref"); return }
         guard consent else { error = L("err.consent"); return }
         guard let price else { error = L("err.net"); return }
+        guard aiConsent else { showAIConsent = true; return }
         if key.isEmpty || credits < price {
             walletReason = key.isEmpty ? nil : L("buy.need", ["n": String(price), "m": String(credits)])
             showWallet = true
@@ -175,6 +186,9 @@ final class AppModel: ObservableObject {
         do {
             try await API.shared.delete(job: job.id)
             jobs.removeAll { $0.id == job.id }
+            // сервер удалил и исходники — при новой генерации загрузим их заново
+            for i in photos.indices { photos[i]?.path = nil }
+            ref?.path = nil
             if activeJobID == job.id { activeJobID = nil }
         } catch { self.error = error.localizedDescription }
     }
