@@ -130,7 +130,7 @@ jobs:
       - name: Fix screenshots with code, attach build (без отправки)
         if: steps.what.outputs.action == 'fixshots'
         run: |
-          python3 ios/release/asc.py fixshots
+          python3 ios/release/asc.py fixshots || true
           python3 ios/release/asc.py submit --build 25
       - name: Status
         if: always()
