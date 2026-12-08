@@ -127,6 +127,11 @@ jobs:
         run: |
           B=""; [ "${{ steps.what.outputs.action }}" = "all" ] && B="$BUILD_NUMBER"
           python3 ios/release/asc.py submit --build "$B" $([ "${{ steps.what.outputs.send }}" = "true" ] && echo --send)
+      - name: Fix screenshots with code, attach build (без отправки)
+        if: steps.what.outputs.action == 'fixshots'
+        run: |
+          python3 ios/release/asc.py fixshots
+          python3 ios/release/asc.py submit --build 25
       - name: Status
         if: always()
         run: python3 ios/release/asc.py status || true

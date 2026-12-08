@@ -411,6 +411,35 @@ def cmd_screenshots(shots: Path):
             warn(f"{pid}: {e}")
 
 
+def cmd_fixshots():
+    """Меняет только картинки с вводом кода: 4-й скриншот витрины и скриншот проверки покупок."""
+    app = the_app()
+    v = version(app)
+    fix = HERE / "fix"
+    old = {hashlib.md5(f.read_bytes()).hexdigest(): f.name[:-len("-4.orig")] for f in fix.glob("*-4.orig")}
+    step("Скриншот с кодом на витрине")
+    for l in call("GET", f"/v1/appStoreVersions/{v['id']}/appStoreVersionLocalizations")["data"]:
+        loc = l["attributes"]["locale"]
+        for s in call("GET", f"/v1/appStoreVersionLocalizations/{l['id']}/appScreenshotSets")["data"]:
+            done = False
+            for shot in call("GET", f"/v1/appScreenshotSets/{s['id']}/appScreenshots")["data"]:
+                src = old.get(shot["attributes"].get("sourceFileChecksum"))
+                if src:
+                    new = fix / "4.png"
+                    new.write_bytes((fix / f"{src}-4.png").read_bytes())
+                    call("DELETE", f"/v1/appScreenshots/{shot['id']}")
+                    upload("/v1/appScreenshots", "appScreenshotSet", "appScreenshotSets", s["id"], new, "appScreenshots")
+                    done = True
+            print(f"  {loc} {s['attributes']['screenshotDisplayType']}: {'заменён' if done else 'без изменений'}")
+    step("Скриншот проверки покупок")
+    for pid, iap in iaps(app).items():
+        rs = call("GET", f"/v2/inAppPurchases/{iap['id']}/appStoreReviewScreenshot", ok404=True)
+        if rs and rs.get("data"):
+            call("DELETE", f"/v1/inAppPurchaseAppStoreReviewScreenshots/{rs['data']['id']}")
+        upload("/v1/inAppPurchaseAppStoreReviewScreenshots", "inAppPurchaseV2", "inAppPurchases", iap["id"], fix / "iap-review.png", "inAppPurchaseAppStoreReviewScreenshots")
+        print(f"  {pid}: заменён")
+
+
 def wait_build(app, number):
     if not number:
         bs = call("GET", "/v1/builds", params={"filter[app]": app["id"], "sort": "-uploadedDate", "limit": 1})["data"]
@@ -530,7 +559,7 @@ def cmd_status():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["setup", "screenshots", "submit", "status", "certs", "beta"])
+    ap.add_argument("cmd", choices=["setup", "screenshots", "submit", "status", "certs", "beta", "fixshots"])
     ap.add_argument("dir", nargs="?")
     ap.add_argument("--build")
     ap.add_argument("--send", action="store_true")
@@ -548,6 +577,8 @@ def main():
             cmd_screenshots(Path(a.dir or "shots"))
         elif a.cmd == "beta":
             cmd_beta(a.build)
+        elif a.cmd == "fixshots":
+            cmd_fixshots()
         elif a.cmd == "certs":
             cmd_certs()
         elif a.cmd == "submit":
