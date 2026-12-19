@@ -1018,7 +1018,7 @@ async function moderate(key, photos, refPath, refDuration, extra, lang) {
     for (let i = 0; i < 40 && !verdict; i++) {
       await new Promise((ok) => setTimeout(ok, 1500));
       const c = await check2(r.job);
-      if (c.state === "failed") throw new Error("moderation failed");
+      if (c.state === "failed") throw new Error("moderation failed: " + String(c.error || "").slice(0, 300));
       if (c.state === "done") {
         const m = String(c.data?.output || "").match(/\{[\s\S]*\}/);
         verdict = m ? JSON.parse(m[0]) : null;
