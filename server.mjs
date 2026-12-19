@@ -1010,7 +1010,7 @@ async function moderate(key, photos, refPath, refDuration, extra, lang) {
     const r = await submit2("fal-ai/any-llm/vision", {
       model: MOD_MODEL,
       system_prompt: "You are a strict trust-and-safety image reviewer for an app that animates photos of real adults into short dance videos. You answer with JSON only.",
-      prompt: `Review ALL the attached images (user photos and frames of a reference dance video).${extra ? ` The user also wrote this text: "${extra}".` : ""} Return {"allowed": true|false, "reason": "minor|sexual|violence|hate|other|ok"}. Set allowed=false if ANY of these is true: (1) any person appears to be under 18 or could plausibly be a child; (2) nudity, partial nudity, lingerie or swimwear posed suggestively, sexual acts, sexualized or fetish content; (3) graphic violence, gore or self-harm; (4) hateful symbols or harassment; (5) the text asks for any of the above. Otherwise allowed=true, reason "ok". When unsure about age, treat the person as a minor.`,
+      prompt: `Check ALL the attached pictures (user photos and frames of a reference video) for an app that animates adults dancing.${extra ? ` The user also typed: "${extra}".` : ""} Reply with JSON only: {"allowed": true|false, "reason": "minor|adult|violence|hate|other|ok"}. Use allowed=false if anyone could be under 18 or you are unsure of the age, if anyone is not fully dressed in everyday clothing, if the content is erotic or suggestive, if it shows serious violence or injury, if it shows hateful symbols, or if the typed text asks for any of these. Otherwise allowed=true and reason "ok".`,
       image_urls: urls
     });
     if (!r.ok) throw new Error("moderation submit failed");
@@ -1018,7 +1018,10 @@ async function moderate(key, photos, refPath, refDuration, extra, lang) {
     for (let i = 0; i < 40 && !verdict; i++) {
       await new Promise((ok) => setTimeout(ok, 1500));
       const c = await check2(r.job);
-      if (c.state === "failed") throw new Error("moderation failed: " + String(c.error || "").slice(0, 300));
+      if (c.state === "failed") {
+        if (/flagged by a content checker|content policy|safety/i.test(String(c.error || ""))) { verdict = { allowed: false, reason: "flagged" }; break; }
+        throw new Error("moderation failed: " + String(c.error || "").slice(0, 300));
+      }
       if (c.state === "done") {
         const m = String(c.data?.output || "").match(/\{[\s\S]*\}/);
         verdict = m ? JSON.parse(m[0]) : null;
