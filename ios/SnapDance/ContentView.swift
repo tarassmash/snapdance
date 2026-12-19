@@ -466,7 +466,17 @@ struct WalletView: View {
 
                     Text(L("buy")).font(.headline)
                     if store.loading { HStack { ProgressView(); Text(L("buy.load")).foregroundStyle(SDConfig.muted) } }
-                    if let e = store.loadError { Text(e).foregroundStyle(SDConfig.muted) }
+                    if let e = store.loadError {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(e).foregroundStyle(SDConfig.muted)
+                            Button { Task { await store.load(force: true) } } label: {
+                                Text(L("buy.retry")).font(.system(size: 15, weight: .bold))
+                                    .padding(.horizontal, 16).padding(.vertical, 10)
+                                    .background(Color.white, in: Capsule()).foregroundStyle(SDConfig.bg)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
                     ForEach(store.packs) { pack in
                         Button {
                             Task {
