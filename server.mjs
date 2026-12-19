@@ -1063,6 +1063,7 @@ async function create(key, b) {
     seconds = u.duration;
   }
   await moderate(key, photos, ref2, seconds, o.extra, b.lang);
+  if (process.env.MOD_TEST_STOP === "1") throw new UserError("TEST MODE: the safety check passed. Nothing was generated or charged.", 418);
   const q = quote({ ...o, seconds });
   charge(key, q.total);
   const j = {
