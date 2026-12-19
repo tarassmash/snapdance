@@ -1010,7 +1010,7 @@ async function moderate(key, photos, refPath, refDuration, extra, lang) {
     const r = await submit2("fal-ai/any-llm/vision", {
       model: MOD_MODEL,
       system_prompt: "You are a strict trust-and-safety image reviewer for an app that animates photos of real adults into short dance videos. You answer with JSON only.",
-      prompt: `Check ALL the attached pictures (user photos and frames of a reference video) for an app that animates adults dancing.${extra ? ` The user also typed: "${extra}".` : ""} Reply with JSON only: {"allowed": true|false, "reason": "minor|adult|violence|hate|other|ok"}. Use allowed=false if anyone could be under 18 or you are unsure of the age, if anyone is not fully dressed in everyday clothing, if the content is erotic or suggestive, if it shows serious violence or injury, if it shows hateful symbols, or if the typed text asks for any of these. Otherwise allowed=true and reason "ok".`,
+      prompt: `Look at ALL the attached pictures (user photos and frames of a reference video) for an app that animates adults dancing.${extra ? ` The user also typed: "${extra}".` : ""} For every picture list each visible person with your best estimate of their age in whole years, judging by face, body size and proportions, and clothing; if a person is a baby, child, or teenager give the real estimate (for example 7 or 15), never a default adult age. Reply with JSON only, no other text: {"people":[{"age":number,"fully_dressed":true|false}],"erotic":true|false,"violence":true|false,"hateful":true|false,"text_ok":true|false}. Set "text_ok" to false only if the typed text asks for erotic, violent or hateful content.`,
       image_urls: urls
     });
     if (!r.ok) throw new Error("moderation submit failed");
@@ -1029,9 +1029,17 @@ async function moderate(key, photos, refPath, refDuration, extra, lang) {
       }
     }
     if (!verdict) throw new Error("moderation timeout");
-    if (verdict.allowed !== true) {
-      console.log("moderation blocked:", String(verdict.reason || "other").slice(0, 20));
-      modStrike(key, String(verdict.reason || "other").slice(0, 20), "media");
+    const ppl = Array.isArray(verdict.people) ? verdict.people : [];
+    const minAge = ppl.length ? Math.min(...ppl.map((q) => Number(q.age))) : NaN;
+    let why = null;
+    if (verdict.allowed === false) why = "other";
+    else if (!ppl.length || !Number.isFinite(minAge)) why = "no_adult";
+    else if (minAge < 21) why = "minor";
+    else if (ppl.some((q) => q.fully_dressed === false)) why = "dress";
+    else if (verdict.erotic || verdict.violence || verdict.hateful || verdict.text_ok === false) why = "content";
+    console.log("moderation verdict:", JSON.stringify({ ages: ppl.map((q) => q.age), erotic: !!verdict.erotic, violence: !!verdict.violence, hateful: !!verdict.hateful, blocked: why }));
+    if (why) {
+      modStrike(key, why, "media");
       throw new UserError(modMsg(lang, "blocked"));
     }
   } catch (e) {
