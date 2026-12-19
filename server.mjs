@@ -996,7 +996,10 @@ async function modFrames(refPath, duration) {
 async function moderate(key, photos, refPath, refDuration, extra, lang) {
   if (process.env.MODERATION === "off") return;
   const now = Date.now();
-  if (process.env.MOD_TEST_STOP !== "1" && (db.modStrikes[key] || []).filter((t) => now - t < 864e5).length >= 3) throw new UserError(modMsg(lang, "banned"), 429);
+  // Owner devices listed in MOD_EXEMPT_KEYS (comma-separated access keys) are never paused for 24h, e.g. while recording App Review videos. They are still moderated.
+  const exempt = String(process.env.MOD_EXEMPT_KEYS || "").split(",").map((x) => x.trim().toUpperCase()).filter(Boolean).includes(normKey(key));
+  if (exempt && db.modStrikes[key]) { delete db.modStrikes[key]; save(); }
+  if (!exempt && process.env.MOD_TEST_STOP !== "1" && (db.modStrikes[key] || []).filter((t) => now - t < 864e5).length >= 3) throw new UserError(modMsg(lang, "banned"), 429);
   if (extra && MOD_TEXT_BLOCK.test(extra)) {
     modStrike(key, "text_blocklist", "text");
     throw new UserError(modMsg(lang, "text"));
