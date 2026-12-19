@@ -1030,6 +1030,7 @@ async function moderate(key, photos, refPath, refDuration, extra, lang) {
     }
     if (!verdict) throw new Error("moderation timeout");
     if (verdict.allowed !== true) {
+      console.log("moderation blocked:", String(verdict.reason || "other").slice(0, 20));
       modStrike(key, String(verdict.reason || "other").slice(0, 20), "media");
       throw new UserError(modMsg(lang, "blocked"));
     }
