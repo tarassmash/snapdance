@@ -34,23 +34,59 @@ final class Store: ObservableObject {
 
     deinit { updates?.cancel() }
 
-    func load() async {
-        guard packs.isEmpty, !loading else { return }
+    /// Ответ сервера с количеством рубинов; ждём не дольше 5 секунд, при сбое возвращаем пустой список.
+    nonisolated private static func serverProducts() async -> [IAPProduct] {
+        await withTaskGroup(of: [IAPProduct].self) { group in
+            group.addTask { (try? await API.shared.products()) ?? [] }
+            group.addTask { try? await Task.sleep(nanoseconds: 5_000_000_000); return [] }
+            let first = await group.next() ?? []
+            group.cancelAll()
+            return first
+        }
+    }
+
+    /// Пакеты и количество рубинов, известные приложению без сервера (те же, что в App Store Connect).
+    private static let builtIn: [(id: String, credits: Int, popular: Bool)] = [("start", 480, false), ("pop", 960, true), ("pro", 1440, false)]
+
+    /// Загружает товары из App Store. Список товаров не зависит от нашего сервера: ID собираются из bundle id,
+    /// сервер лишь уточняет количество рубинов. Временные сбои StoreKit повторяются, а пользователь может нажать «Повторить».
+    func load(force: Bool = false) async {
+        if loading { return }
+        if !force, !packs.isEmpty { return }
         loading = true; loadError = nil
         defer { loading = false }
-        do {
-            // Количество рубинов берём с сервера, цены — из App Store (в валюте пользователя).
-            let server = (try? await API.shared.products()) ?? []
-            var ids = server.map(\.productId)
-            if ids.isEmpty { ids = ["start", "pop", "pro"].map { SDConfig.productPrefix + $0 } }
-            let products = try await Product.products(for: ids)
-            packs = products.map { p in
-                let info = server.first { $0.productId == p.id }
-                return Pack(product: p, credits: info?.credits ?? 0, popular: info?.popular ?? false)
-            }.sorted { $0.product.price < $1.product.price }
-            if packs.isEmpty { loadError = L("buy.none") }
-        } catch {
+
+        let local = Self.builtIn.map { (id: SDConfig.productPrefix + $0.id, credits: $0.credits, popular: $0.popular) }
+        let ids = local.map(\.id)
+
+        // Сервер не ждём дольше 5 секунд: он нужен только для уточнения числа рубинов.
+        async let serverInfo = Self.serverProducts()
+
+        var products: [Product] = []
+        var lastError: Error?
+        for attempt in 0..<4 {
+            do {
+                products = try await Product.products(for: ids)
+                lastError = nil
+                if !products.isEmpty { break }
+            } catch {
+                lastError = error
+            }
+            if attempt < 3 { try? await Task.sleep(nanoseconds: UInt64(1_500_000_000 * (attempt + 1))) }
+        }
+
+        let server = await serverInfo
+        packs = products.map { p in
+            let info = server.first { $0.productId == p.id }
+            let base = local.first { $0.id == p.id }
+            return Pack(product: p, credits: info?.credits ?? base?.credits ?? 0, popular: info?.popular ?? base?.popular ?? false)
+        }.sorted { $0.product.price < $1.product.price }
+
+        if packs.isEmpty {
             loadError = L("buy.none")
+            #if DEBUG
+            if let lastError { loadError = L("buy.none") + " (\(lastError.localizedDescription))" }
+            #endif
         }
     }
 
