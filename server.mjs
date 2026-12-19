@@ -960,6 +960,99 @@ function estimate(key, b) {
   if (o.mode === "trend") seconds = b.ref ? db.uploads[path4.basename(String(b.ref))]?.duration || 10 : +b.seconds || 10;
   return quote({ ...o, seconds });
 }
+
+// ---- Safety moderation (App Store Guideline 1.2) ----
+// Runs BEFORE credits are charged and BEFORE any generation starts. Checks every uploaded photo,
+// 3 frames of the reference video and the optional free-text field. Set MODERATION=off to disable (not recommended).
+db.modLog ||= [];
+db.modStrikes ||= {};
+var MOD_MODEL = process.env.MODERATION_MODEL || "google/gemini-2.5-flash";
+var MOD_TEXT_BLOCK = /(?<![\p{L}\p{N}])(nude|naked|nsfw|porn[\p{L}]*|sex[\p{L}]*|erotic[\p{L}]*|lingerie|topless|strip[\p{L}]*|fetish|explicit|underage|loli[\p{L}]*|rape|gore|desnud[\p{L}]*|porno[\p{L}]*|er[oó]tic[\p{L}]*|\u0433\u043E\u043B[\u044B\u0430\u043E\u044F][\p{L}]*|\u043E\u0431\u043D\u0430\u0436[\p{L}]*|\u043F\u043E\u0440\u043D[\p{L}]*|\u0441\u0435\u043A\u0441[\p{L}]*|\u044D\u0440\u043E\u0442[\p{L}]*|\u0431\u0435\u043B\u044C\u0435|\u0440\u0430\u0437\u0434\u0435\u0442[\p{L}]*|\u0435\u0440\u043E\u0442\u0438\u0447[\p{L}]*|\u043E\u0433\u043E\u043B\u0435\u043D[\p{L}]*|\u043D\u0435\u0441\u043E\u0432\u0435\u0440\u0448\u0435\u043D\u043D\u043E\u043B\u0435\u0442[\p{L}]*|\u043D\u0435\u043F\u043E\u0432\u0456\u0440\u043D[\p{L}]*)(?![\p{L}\p{N}])/iu;
+var MOD_MSG = {
+  en: { blocked: "This content cannot be used. Please use photos of adults only, with their consent, and no sexual, nude or violent content.", text: "The text you entered is not allowed. Please remove it and try again.", down: "The safety check is temporarily unavailable. Nothing was charged. Please try again in a minute.", banned: "Too many blocked attempts. Generation is paused for 24 hours." },
+  ru: { blocked: "Этот материал использовать нельзя. Загружайте только фото совершеннолетних с их согласия, без сексуального, обнажённого или жестокого содержания.", text: "Введённый текст не разрешён. Удалите его и попробуйте снова.", down: "Проверка безопасности временно недоступна. Рубины не списаны. Попробуйте через минуту.", banned: "Слишком много заблокированных попыток. Генерация приостановлена на 24 часа." }
+};
+var modMsg = (lang, k) => (MOD_MSG[["ru", "uk"].includes(lang) ? "ru" : "en"] || MOD_MSG.en)[k];
+function modStrike(key, reason, where) {
+  const now = Date.now(), list = (db.modStrikes[key] || []).filter((t) => now - t < 864e5);
+  list.push(now);
+  db.modStrikes[key] = list;
+  db.modLog.unshift({ t: now, key: String(key).slice(0, 8), reason, where });
+  if (db.modLog.length > 1000) db.modLog.length = 1000;
+  save();
+}
+async function modFrames(refPath, duration) {
+  const out = [], src = fileOf(refPath), base = "mod-" + newId();
+  const d = Math.max(duration || 4, 1);
+  for (const [i, f] of [0.1, 0.5, 0.9].entries()) {
+    const name = `${base}-${i}.jpg`, dest = path2.join(MEDIA_DIR, name);
+    try {
+      await exec(FFMPEG, ["-y", "-hide_banner", "-loglevel", "error", "-ss", String((d * f).toFixed(2)), "-i", src, "-frames:v", "1", "-vf", "scale=512:-2", dest], 6e4);
+      if (fs2.existsSync(dest)) out.push("/media/" + name);
+    } catch {}
+  }
+  return out;
+}
+async function moderate(key, photos, refPath, refDuration, extra, lang) {
+  if (process.env.MODERATION === "off") return;
+  const now = Date.now();
+  if (process.env.MOD_TEST_STOP !== "1" && (db.modStrikes[key] || []).filter((t) => now - t < 864e5).length >= 3) throw new UserError(modMsg(lang, "banned"), 429);
+  if (extra && MOD_TEXT_BLOCK.test(extra)) {
+    modStrike(key, "text_blocklist", "text");
+    throw new UserError(modMsg(lang, "text"));
+  }
+  const tmp = [];
+  try {
+    const items = photos.filter(Boolean);
+    if (refPath) tmp.push(...await modFrames(refPath, refDuration));
+    const urls = [...items, ...tmp].map((p) => ref(p));
+    if (!urls.length) return;
+    const r = await submit2("fal-ai/any-llm/vision", {
+      model: MOD_MODEL,
+      system_prompt: "You are a strict trust-and-safety image reviewer for an app that animates photos of real adults into short dance videos. You answer with JSON only.",
+      prompt: `Look at ALL the attached pictures (user photos and frames of a reference video) for an app that animates adults dancing.${extra ? ` The user also typed: "${extra}".` : ""} Number the pictures in the order given, starting at 1. For every picture list each visible person with the picture number and your best estimate of their age in whole years, judging by face, body size and proportions, and clothing; if a person is a baby, child, or teenager give the real estimate (for example 7 or 15), never a default adult age. Reply with JSON only, no other text: {"people":[{"image":number,"age":number,"fully_dressed":true|false}],"erotic":true|false,"violence":true|false,"hateful":true|false,"text_ok":true|false}. Set "text_ok" to false only if the typed text asks for erotic, violent or hateful content.`,
+      image_urls: urls
+    });
+    if (!r.ok) throw new Error("moderation submit failed");
+    let verdict = null;
+    for (let i = 0; i < 40 && !verdict; i++) {
+      await new Promise((ok) => setTimeout(ok, 1500));
+      const c = await check2(r.job);
+      if (c.state === "failed") {
+        if (/flagged by a content checker|content policy|safety/i.test(String(c.error || ""))) { verdict = { allowed: false, reason: "flagged" }; break; }
+        throw new Error("moderation failed: " + String(c.error || "").slice(0, 300));
+      }
+      if (c.state === "done") {
+        const m = String(c.data?.output || "").match(/\{[\s\S]*\}/);
+        verdict = m ? JSON.parse(m[0]) : null;
+        if (!verdict) throw new Error("moderation unparsable");
+      }
+    }
+    if (!verdict) throw new Error("moderation timeout");
+    const ppl = Array.isArray(verdict.people) ? verdict.people : [];
+    const nPhotos = items.length;
+    const ageOf = (q) => Number(q.age);
+    const minAge = ppl.length ? Math.min(...ppl.map(ageOf)) : NaN;
+    const young = ppl.some((q) => ageOf(q) < ((Number(q.image) || 1) <= nPhotos ? 20 : 18));
+    let why = null;
+    if (verdict.allowed === false) why = "other";
+    else if (!ppl.length || !Number.isFinite(minAge)) why = "no_adult";
+    else if (young) why = "minor";
+    else if (ppl.some((q) => q.fully_dressed === false)) why = "dress";
+    else if (verdict.erotic || verdict.violence || verdict.hateful || verdict.text_ok === false) why = "content";
+    console.log("moderation verdict:", JSON.stringify({ ages: ppl.map((q) => `${q.image}:${q.age}`), erotic: !!verdict.erotic, violence: !!verdict.violence, hateful: !!verdict.hateful, blocked: why }));
+    if (why) {
+      modStrike(key, why, "media");
+      throw new UserError(modMsg(lang, "blocked"));
+    }
+  } catch (e) {
+    if (e instanceof UserError) throw e;
+    console.error("moderation error:", e.message);
+    throw new UserError(modMsg(lang, "down"), 503);
+  } finally {
+    for (const t of tmp) fs2.rmSync(fileOf(t), { force: true });
+  }
+}
 async function create(key, b) {
   if (!b.consent || !b.adult) throw new UserError("\u041F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u0435, \u0447\u0442\u043E \u0443 \u0432\u0430\u0441 \u0435\u0441\u0442\u044C \u0441\u043E\u0433\u043B\u0430\u0441\u0438\u0435 \u0447\u0435\u043B\u043E\u0432\u0435\u043A\u0430 \u0441 \u0444\u043E\u0442\u043E \u0438 \u0447\u0442\u043E \u0435\u043C\u0443 \u0435\u0441\u0442\u044C 18.");
   const o = options(b);
@@ -972,6 +1065,8 @@ async function create(key, b) {
     ref2 = u.path;
     seconds = u.duration;
   }
+  await moderate(key, photos, ref2, seconds, o.extra, b.lang);
+  if (process.env.MOD_TEST_STOP === "1") throw new UserError("TEST MODE: the safety check passed. Nothing was generated or charged.", 418);
   const q = quote({ ...o, seconds });
   charge(key, q.total);
   const j = {
@@ -2156,6 +2251,19 @@ var routes = {
   },
   "POST /api/report": async (req, res) => {
     json(res, { ok: true, id: addReport(req, await body(req)).id });
+  },
+  "POST /api/jobs/report": async (req, res) => {
+    const k = clientKey(req);
+    const b = await body(req);
+    const j = db.jobs.find((x) => x.id === String(b.id || "") && x.key === k);
+    if (!j) throw new UserError2("Video not found.", 404);
+    const day = Date.now() - 864e5, ip = reportIp(req);
+    if (db.reports.filter((r) => r.ip === ip && r.created > day).length >= 20) throw new UserError2("Too many reports.", 429);
+    const r = { id: newId(), created: Date.now(), link: "/media/sd-" + j.id + ".mp4", email: "(in-app report)", reason: ["consent", "minor", "sexual", "other"].includes(b.reason) ? b.reason : "other", details: "Reported from the iOS app", lang: ["es", "en", "ru"].includes(b.lang) ? b.lang : "en", status: "new", ip, job: j.id };
+    db.reports.unshift(r);
+    if (db.reports.length > 2000) db.reports.length = 2000;
+    save();
+    json(res, { ok: true, id: r.id });
   },
   "POST /api/jobs/delete": async (req, res) => {
     const k = clientKey(req);
