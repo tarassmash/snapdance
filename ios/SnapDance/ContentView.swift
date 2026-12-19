@@ -326,6 +326,7 @@ struct ResultView: View {
     let url: URL
     @State private var working = false
     @State private var share: ShareItem?
+    @State private var showReport = false
 
     var body: some View {
         VStack(spacing: 14) {
@@ -350,8 +351,23 @@ struct ResultView: View {
             }
             .disabled(working)
             Text(L("videos7")).font(.caption).foregroundStyle(SDConfig.muted)
+            Button { showReport = true } label: {
+                Label(L("report.btn"), systemImage: "exclamationmark.bubble").font(.footnote)
+            }
+            .foregroundStyle(SDConfig.muted)
         }
         .sheet(item: $share) { ShareSheet(items: $0.items).ignoresSafeArea() }
+        .confirmationDialog(L("report.why"), isPresented: $showReport, titleVisibility: .visible) {
+            Button(L("report.sexual")) { Task { await sendReport("sexual") } }
+            Button(L("report.minor")) { Task { await sendReport("minor") } }
+            Button(L("report.consent")) { Task { await sendReport("consent") } }
+            Button(L("report.other")) { Task { await sendReport("other") } }
+            Button(L("cancel"), role: .cancel) {}
+        }
+    }
+
+    private func sendReport(_ reason: String) async {
+        do { try await API.shared.report(job: job.id, reason: reason); model.toast = L("report.sent") } catch { model.toast = error.localizedDescription }
     }
 
     private func file() async -> URL? {

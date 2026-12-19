@@ -133,6 +133,11 @@ final class API {
         _ = try await json("/api/jobs/delete", ["id": id], as: OK.self)
     }
 
+    func report(job id: String, reason: String) async throws {
+        struct OK: Decodable { let ok: Bool }
+        _ = try await json("/api/jobs/report", ["id": id, "reason": reason, "lang": serverLang], as: OK.self)
+    }
+
     func caption(for job: Job) async throws -> String {
         try await json("/api/caption", ["mode": "trend", "style": "hands", "platform": "tt", "id": job.id], as: CaptionResponse.self).caption
     }
