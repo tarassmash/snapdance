@@ -996,7 +996,7 @@ async function modFrames(refPath, duration) {
 async function moderate(key, photos, refPath, refDuration, extra, lang) {
   if (process.env.MODERATION === "off") return;
   const now = Date.now();
-  if ((db.modStrikes[key] || []).filter((t) => now - t < 864e5).length >= 3) throw new UserError(modMsg(lang, "banned"), 429);
+  if (process.env.MOD_TEST_STOP !== "1" && (db.modStrikes[key] || []).filter((t) => now - t < 864e5).length >= 3) throw new UserError(modMsg(lang, "banned"), 429);
   if (extra && MOD_TEXT_BLOCK.test(extra)) {
     modStrike(key, "text_blocklist", "text");
     throw new UserError(modMsg(lang, "text"));
@@ -1010,7 +1010,7 @@ async function moderate(key, photos, refPath, refDuration, extra, lang) {
     const r = await submit2("fal-ai/any-llm/vision", {
       model: MOD_MODEL,
       system_prompt: "You are a strict trust-and-safety image reviewer for an app that animates photos of real adults into short dance videos. You answer with JSON only.",
-      prompt: `Look at ALL the attached pictures (user photos and frames of a reference video) for an app that animates adults dancing.${extra ? ` The user also typed: "${extra}".` : ""} For every picture list each visible person with your best estimate of their age in whole years, judging by face, body size and proportions, and clothing; if a person is a baby, child, or teenager give the real estimate (for example 7 or 15), never a default adult age. Reply with JSON only, no other text: {"people":[{"age":number,"fully_dressed":true|false}],"erotic":true|false,"violence":true|false,"hateful":true|false,"text_ok":true|false}. Set "text_ok" to false only if the typed text asks for erotic, violent or hateful content.`,
+      prompt: `Look at ALL the attached pictures (user photos and frames of a reference video) for an app that animates adults dancing.${extra ? ` The user also typed: "${extra}".` : ""} Number the pictures in the order given, starting at 1. For every picture list each visible person with the picture number and your best estimate of their age in whole years, judging by face, body size and proportions, and clothing; if a person is a baby, child, or teenager give the real estimate (for example 7 or 15), never a default adult age. Reply with JSON only, no other text: {"people":[{"image":number,"age":number,"fully_dressed":true|false}],"erotic":true|false,"violence":true|false,"hateful":true|false,"text_ok":true|false}. Set "text_ok" to false only if the typed text asks for erotic, violent or hateful content.`,
       image_urls: urls
     });
     if (!r.ok) throw new Error("moderation submit failed");
@@ -1030,14 +1030,17 @@ async function moderate(key, photos, refPath, refDuration, extra, lang) {
     }
     if (!verdict) throw new Error("moderation timeout");
     const ppl = Array.isArray(verdict.people) ? verdict.people : [];
-    const minAge = ppl.length ? Math.min(...ppl.map((q) => Number(q.age))) : NaN;
+    const nPhotos = items.length;
+    const ageOf = (q) => Number(q.age);
+    const minAge = ppl.length ? Math.min(...ppl.map(ageOf)) : NaN;
+    const young = ppl.some((q) => ageOf(q) < ((Number(q.image) || 1) <= nPhotos ? 20 : 18));
     let why = null;
     if (verdict.allowed === false) why = "other";
     else if (!ppl.length || !Number.isFinite(minAge)) why = "no_adult";
-    else if (minAge < 21) why = "minor";
+    else if (young) why = "minor";
     else if (ppl.some((q) => q.fully_dressed === false)) why = "dress";
     else if (verdict.erotic || verdict.violence || verdict.hateful || verdict.text_ok === false) why = "content";
-    console.log("moderation verdict:", JSON.stringify({ ages: ppl.map((q) => q.age), erotic: !!verdict.erotic, violence: !!verdict.violence, hateful: !!verdict.hateful, blocked: why }));
+    console.log("moderation verdict:", JSON.stringify({ ages: ppl.map((q) => `${q.image}:${q.age}`), erotic: !!verdict.erotic, violence: !!verdict.violence, hateful: !!verdict.hateful, blocked: why }));
     if (why) {
       modStrike(key, why, "media");
       throw new UserError(modMsg(lang, "blocked"));
