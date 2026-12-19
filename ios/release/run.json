@@ -1,1 +1,1 @@
-{"action": "build", "send": false, "note": "submitted 1.0 + 3 IAPs via App Store Connect on 2026-11-21"}
+{"action": "build", "send": false, "note": "build with fixed IAP loading after App Review 2.1(b) rejection of 18 Dec 2026; upload only, NOT sent to review"}
