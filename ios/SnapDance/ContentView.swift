@@ -353,12 +353,15 @@ struct ResultView: View {
                     .buttonStyle(SecondaryButton())
             }
             .disabled(working)
+            if working { ProgressView().tint(SDConfig.lime) }
             Text(L("videos7")).font(.caption).foregroundStyle(SDConfig.muted)
             Button { showReport = true } label: {
                 Label(L("report.btn"), systemImage: "exclamationmark.bubble").font(.footnote)
             }
             .foregroundStyle(SDConfig.muted)
         }
+        // скачиваем заранее, чтобы «Сохранить» и «Поделиться» срабатывали сразу
+        .task(id: job.id) { _ = try? await Media.download(url, id: job.id) }
         .sheet(item: $share) { ShareSheet(items: $0.items).ignoresSafeArea() }
         .confirmationDialog(L("report.why"), isPresented: $showReport, titleVisibility: .visible) {
             Button(L("report.sexual")) { Task { await sendReport("sexual") } }

@@ -1,1 +1,1 @@
-{"action": "submit", "send": false, "note": "create version 1.1 in App Store Connect, NOT sent to review"}
+{"action": "build", "send": false, "note": "1.1: faster Save to Photos; upload only, NOT sent to review"}

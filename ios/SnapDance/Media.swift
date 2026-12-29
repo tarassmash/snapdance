@@ -76,7 +76,19 @@ enum Media {
     }
 
     /// Скачивает готовое видео во временный файл (для «Сохранить» и «Поделиться»).
+    /// Одна загрузка на видео: кнопки ждут ту же, что началась при показе результата.
+    @MainActor private static var inflight: [String: Task<URL, Error>] = [:]
+
+    @MainActor
     static func download(_ remote: URL, id: String) async throws -> URL {
+        if let t = inflight[id] { return try await t.value }
+        let t = Task { try await fetch(remote, id: id) }
+        inflight[id] = t
+        defer { inflight[id] = nil }
+        return try await t.value
+    }
+
+    private static func fetch(_ remote: URL, id: String) async throws -> URL {
         let dest = FileManager.default.temporaryDirectory.appendingPathComponent("snapdance-\(id).mp4")
         if FileManager.default.fileExists(atPath: dest.path) { return dest }
         let (tmp, resp) = try await URLSession.shared.download(from: remote)
