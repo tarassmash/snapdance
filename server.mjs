@@ -1155,7 +1155,29 @@ async function startVideo(j) {
       prompt,
       ...m.elements ? { elements: [{ frontal_image_url: U.face, reference_image_urls: refs }] } : {}
     };
-    r = await submit2(m.ep, input, ["elements", "keep_original_sound"]);
+    // Тест HappyWan (Wan 4.0): только для ключей из WAN_TEST_KEYS, остальные идут на Kling.
+    const wanTest = (process.env.WAN_TEST_KEYS || "").split(",").map((k) => normKey(k)).filter(Boolean).includes(j.key);
+    if (wanTest) {
+      j.notes.push("тест: HappyWan reference-to-video");
+      r = await submit2("alibaba/happy-wan/reference-to-video", {
+        prompt: [
+          "The person in Image 1 dances, repeating the exact choreography and timing of Video 1, moving from the very first frame. Keep the face, body, outfit and background of Image 1; take only the movements from Video 1.",
+          FACE,
+          glassesLine(j),
+          CAM[j.cam],
+          PHONE[j.phone],
+          PLACE[j.place]
+        ].filter(Boolean).join(" "),
+        reference_image_urls: [j.frameUrl, U.face],
+        reference_video_urls: [ref(j.ref)],
+        duration: Math.max(2, Math.min(15, Math.round(j.seconds || 10))),
+        resolution: "720p",
+        aspect_ratio: "9:16",
+        audio: true
+      });
+    } else {
+      r = await submit2(m.ep, input, ["elements", "keep_original_sound"]);
+    }
   } else {
     const m = STYLE_MODELS.find((x) => x.id === j.model);
     const style = STYLES.find((s) => s.id === j.style);
