@@ -360,6 +360,8 @@ def version_locs(v):
     for loc, m in META["locales"].items():
         attrs = {"description": m["description"], "keywords": m["keywords"], "promotionalText": m["promotionalText"],
                  "supportUrl": loc_url(loc, "/"), "marketingUrl": loc_url(loc, "/")}
+        if META["version"] != "1.0" and m.get("whatsNew"):
+            attrs["whatsNew"] = m["whatsNew"]
         try:
             if loc in have:
                 call("PATCH", f"/v1/appStoreVersionLocalizations/{have[loc]['id']}", {"data": {"type": "appStoreVersionLocalizations", "id": have[loc]["id"], "attributes": attrs}})
@@ -450,7 +452,6 @@ def cmd_submit(build_no, send=True):
         warn(e)
     version_locs(v)
 
-    setup_pricing(app, territories())
     b = wait_build(app, build_no)
     step("Прикрепляем сборку")
     call("PATCH", f"/v1/appStoreVersions/{v['id']}/relationships/build", {"data": {"type": "builds", "id": b["id"]}})
