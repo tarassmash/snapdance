@@ -774,10 +774,10 @@ function fitFilter(w, h) {
 var WM_FONT = [process.env.WATERMARK_FONT, "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"].find((f) => f && fs3.existsSync(f)) || "";
 function watermarkFilter() {
   const esc = (s) => s.replace(/\\/g, "\\\\").replace(/'/g, "\u2019").replace(/:/g, "\\:").replace(/%/g, "\\%");
-  // пометка о создании ИИ (EU AI Act, правила TikTok/Meta): левый верхний угол, ниже строки поиска TikTok; AI_LABEL="" — убрать
+  // пометка о создании ИИ (EU AI Act, правила TikTok/Meta): левый нижний угол; AI_LABEL="" — убрать
   const f = WM_FONT ? `fontfile='${esc(WM_FONT)}':` : "";
   const label = (process.env.AI_LABEL ?? "AI-generated").trim();
-  return label ? `drawtext=${f}text='${esc(label)}':fontsize=h/68:fontcolor=0xD0D0D0@0.6:shadowcolor=black@0.35:shadowx=1:shadowy=1:x=w*0.03:y=h*0.11` : "";
+  return label ? `drawtext=${f}text='${esc(label)}':fontsize=h/80:fontcolor=0xD0D0D0@0.6:shadowcolor=black@0.35:shadowx=1:shadowy=1:x=w*0.02:y=h-th-h*0.01` : "";
 }
 async function watermarkOnly(src, out) {
   const wm = watermarkFilter();
