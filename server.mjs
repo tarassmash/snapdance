@@ -1203,6 +1203,7 @@ async function startFrame(j) {
     GLASSES[j.glasses] ? `Add ${GLASSES[j.glasses]} on the person's face, worn naturally.` : "",
     bg ? "The LAST reference image is a frame from a different video: use ONLY its location, background and lighting as the setting. Never copy the face, body or clothes of anyone in that last image." : PLACE[j.place],
     `Full body visible, caught naturally ${action}, candid and mid-motion, not posing for a photo. Use a different camera angle and framing than the original photo.`,
+    j.extra ? `The person also asks (follow it, even if it changes the outfit or the setting): ${j.extra}.` : "",
     CAM[j.cam],
     PHONE[j.phone],
     "No text, no watermark."
@@ -1228,7 +1229,7 @@ async function startVideo(j) {
     const wanTest = (process.env.WAN_TEST_KEYS || "").split(",").map((k) => normKey(k)).filter(Boolean).includes(j.key);
     const m = TREND_MODELS.find((x) => x.id === (wanTest ? "happywan" : j.model)) || TREND_MODELS[0];
     j.wan = m.kind !== "motion"; // у этих моделей звук берём из ролика-образца
-    const extra = [FACE, glassesLine(j), CAM[j.cam], PHONE[j.phone], PLACE[j.place]];
+    const extra = [FACE, glassesLine(j), CAM[j.cam], PHONE[j.phone], PLACE[j.place], j.extra ? `Also: ${j.extra}.` : ""];
     const prompt = [`${m.elements ? "@Element1" : "The person from the image"} dances, repeating the exact choreography and timing of the reference video, moving from the very first frame.`, ...extra, NEG].filter(Boolean).join(" ");
     const refPrompt = (img, vid) => [`The person in ${img} dances, repeating the exact choreography and timing of ${vid}, moving from the very first frame. Keep the face, body, outfit and background of ${img}; take only the movements from ${vid}.`, ...extra].filter(Boolean).join(" ");
     const secs = (min, max) => Math.max(min, Math.min(max, Math.round(j.seconds || 10)));
