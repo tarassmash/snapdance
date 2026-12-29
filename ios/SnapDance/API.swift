@@ -85,7 +85,7 @@ final class API {
         r.httpMethod = method
         r.setValue(key, forHTTPHeaderField: "x-key")
         r.setValue(serverLang, forHTTPHeaderField: "x-lang")
-        r.setValue("SnapDanceApp/2.0 iOS", forHTTPHeaderField: "x-client")
+        r.setValue("SnapDanceApp/2.1 iOS", forHTTPHeaderField: "x-client")
         if let body { r.httpBody = body; r.setValue(contentType, forHTTPHeaderField: "content-type") }
         return r
     }

@@ -51,8 +51,8 @@ final class AppModel: ObservableObject {
     }
 
     /// Разрешение отправлять фото и видео сторонним ИИ-сервисам (спрашиваем до первой загрузки).
-    @Published var aiConsent = UserDefaults.standard.bool(forKey: "sd-ai-consent-v1") {
-        didSet { UserDefaults.standard.set(aiConsent, forKey: "sd-ai-consent-v1") }
+    @Published var aiConsent = UserDefaults.standard.bool(forKey: "sd-ai-consent-v2") {
+        didSet { UserDefaults.standard.set(aiConsent, forKey: "sd-ai-consent-v2") }
     }
     @Published var showAIConsent = false
 

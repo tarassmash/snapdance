@@ -429,11 +429,26 @@ async function saveUpload(req, name, ext, limit) {
 }
 
 // src/catalog.mjs
+// Нейросети для «повторить танец» (фото + ролик). Активная выбирается в админке: «Пакеты и цены».
+// kind — формат запроса к fal.ai; vendor — кому уходят файлы (важно для согласия в iOS-приложении); usd — за секунду результата.
 var TREND_MODELS = [
-  { id: "mc26", tier: 1, name: "Kling 2.6", ep: "fal-ai/kling-video/v2.6/standard/motion-control", usd: 0.07, elements: false },
-  { id: "mc3s", tier: 2, name: "Kling 3 Standard", ep: "fal-ai/kling-video/v3/standard/motion-control", usd: 0.126, elements: true },
-  { id: "mc3p", tier: 3, name: "Kling 3 Pro", ep: "fal-ai/kling-video/v3/pro/motion-control", usd: 0.168, elements: true }
+  { id: "mc26", tier: 1, name: "Kling 2.6", vendor: "Kuaishou", kind: "motion", ep: "fal-ai/kling-video/v2.6/standard/motion-control", usd: 0.07, elements: false },
+  { id: "mc26p", tier: 2, name: "Kling 2.6 Pro", vendor: "Kuaishou", kind: "motion", ep: "fal-ai/kling-video/v2.6/pro/motion-control", usd: 0.112, elements: false },
+  { id: "mc3s", tier: 2, name: "Kling 3 Standard", vendor: "Kuaishou", kind: "motion", ep: "fal-ai/kling-video/v3/standard/motion-control", usd: 0.126, elements: true },
+  { id: "mc3p", tier: 3, name: "Kling 3 Pro", vendor: "Kuaishou", kind: "motion", ep: "fal-ai/kling-video/v3/pro/motion-control", usd: 0.168, elements: true },
+  // берёт деньги и за секунды ролика-образца: 2 × $0.094
+  { id: "kling4", tier: 3, name: "Kling 4 (720p)", vendor: "Kuaishou", kind: "kling4", ep: "kling/v4/reference-to-video", usd: 0.188 },
+  { id: "wanmotion", tier: 1, name: "Wan Motion (Wan 2.2)", vendor: "Alibaba", kind: "wanmotion", ep: "fal-ai/wan-motion", usd: 0.06 },
+  // обе берут деньги и за ролик-образец: 2 × $0.10
+  { id: "happywan", tier: 3, name: "Happy Wan (720p)", vendor: "Alibaba", kind: "happywan", ep: "alibaba/happy-wan/reference-to-video", usd: 0.2 },
+  { id: "wan3", tier: 3, name: "Wan 3.0 (720p)", vendor: "Alibaba", kind: "wan3", ep: "alibaba/wan-3.0/reference-to-video", usd: 0.2 }
 ];
+// Приложение iOS до версии 2.1 спрашивает согласие только на Kling (Kuaishou), поэтому другим компаниям его файлы не отправляем.
+var oldApp = (req) => { const m = /SnapDanceApp\/(\d+(?:\.\d+)?)/.exec(String(req?.headers?.["x-client"] || "")); return !!m && parseFloat(m[1]) < 2.1; };
+function motionModel(old) {
+  const m = TREND_MODELS.find((x) => x.id === db.settings.motionModel) || TREND_MODELS[0];
+  return old && m.vendor !== "Kuaishou" ? TREND_MODELS[0] : m;
+}
 var STYLE_MODELS = [
   {
     id: "hailuo512",
@@ -623,8 +638,9 @@ function econReport() {
     rubyValueUsd: +rv.toFixed(4),
     rubyPrice: +rubyPrice.toFixed(4),
     rubiesPerUsd: +R.k.toFixed(2),
+    motion: motionModel(false).id,
     models: {
-      trend: TREND_MODELS.map((m) => ({ id: m.id, name: m.name, usd: usdOf(m), def: m.usd, perSec: R.trend[m.id] })),
+      trend: TREND_MODELS.map((m) => ({ vendor: m.vendor, id: m.id, name: m.name, usd: usdOf(m), def: m.usd, perSec: R.trend[m.id] })),
       style: STYLE_MODELS.map((m) => ({ id: m.id, name: m.name, usd: usdOf(m), def: m.usd, perSec: R.style[m.id] })),
       frame: FRAME_MODELS.filter((m) => m.ep).map((m) => ({ id: m.id, name: m.name, usd: usdOf(m), def: m.usd, price: R.frame[m.id] }))
     },
@@ -638,10 +654,10 @@ function econReport() {
     ]
   };
 }
-function publicCatalog() {
+function publicCatalog(old) {
   const R = rates();
   return {
-    trendModels: TREND_MODELS.map((m) => ({ id: m.id, tier: m.tier, name: m.name, perSec: R.trend[m.id] })),
+    trendModels: [{ id: "mc26", tier: 1, name: "AI", perSec: R.trend[motionModel(old).id] }],
     styleModels: STYLE_MODELS.map((m) => ({ id: m.id, tier: m.tier, name: m.name, note: m.note, durs: m.durs, audio: m.audio, perSec: R.style[m.id] })),
     frameModels: FRAME_MODELS.map((m) => ({ id: m.id, name: m.name, price: R.frame[m.id] })),
     faceLockPerSec: R.lock,
@@ -995,7 +1011,7 @@ function options(b) {
     extra: clean(b.extra, 200),
     author: /^[\w.]{2,24}$/.test(b.author || "") ? b.author : ""
   };
-  if (mode === "trend") o.model = "mc26";
+  if (mode === "trend") o.model = motionModel(!!b.oldApp).id;
   else {
     const m = STYLE_MODELS.find((x) => x.id === b.model) || STYLE_MODELS[2];
     o.model = m.id;
@@ -1195,39 +1211,37 @@ async function startVideo(j) {
   const refs = refsFor(U.face, U.all, j.frameUrl);
   let r;
   if (j.mode === "trend") {
-    const m = TREND_MODELS.find((x) => x.id === j.model);
-    const prompt = [`${m.elements ? "@Element1" : "The person from the image"} dances, repeating the exact choreography and timing of the reference video, moving from the very first frame.`, FACE, glassesLine(j), CAM[j.cam], PHONE[j.phone], PLACE[j.place], NEG].filter(Boolean).join(" ");
-    const input = {
-      image_url: j.frameUrl,
-      video_url: ref(j.ref),
-      character_orientation: "video",
-      keep_original_sound: j.keepSound,
-      prompt,
-      ...m.elements ? { elements: [{ frontal_image_url: U.face, reference_image_urls: refs }] } : {}
-    };
-    // Тест HappyWan (Wan 4.0): только для ключей из WAN_TEST_KEYS, остальные идут на Kling.
+    // WAN_TEST_KEYS: эти коды всегда идут на Happy Wan (проверка новой модели без переключения для всех)
     const wanTest = (process.env.WAN_TEST_KEYS || "").split(",").map((k) => normKey(k)).filter(Boolean).includes(j.key);
-    j.wan = wanTest;
-    if (wanTest) {
-      j.notes.push("тест: HappyWan reference-to-video");
-      r = await submit2("alibaba/happy-wan/reference-to-video", {
-        prompt: [
-          "The person in Image 1 dances, repeating the exact choreography and timing of Video 1, moving from the very first frame. Keep the face, body, outfit and background of Image 1; take only the movements from Video 1.",
-          FACE,
-          glassesLine(j),
-          CAM[j.cam],
-          PHONE[j.phone],
-          PLACE[j.place]
-        ].filter(Boolean).join(" "),
+    const m = TREND_MODELS.find((x) => x.id === (wanTest ? "happywan" : j.model)) || TREND_MODELS[0];
+    j.wan = m.kind !== "motion"; // у этих моделей звук берём из ролика-образца
+    const extra = [FACE, glassesLine(j), CAM[j.cam], PHONE[j.phone], PLACE[j.place]];
+    const prompt = [`${m.elements ? "@Element1" : "The person from the image"} dances, repeating the exact choreography and timing of the reference video, moving from the very first frame.`, ...extra, NEG].filter(Boolean).join(" ");
+    const refPrompt = (img, vid) => [`The person in ${img} dances, repeating the exact choreography and timing of ${vid}, moving from the very first frame. Keep the face, body, outfit and background of ${img}; take only the movements from ${vid}.`, ...extra].filter(Boolean).join(" ");
+    const secs = (min, max) => Math.max(min, Math.min(max, Math.round(j.seconds || 10)));
+    if (m.kind === "motion") {
+      r = await submit2(m.ep, {
+        image_url: j.frameUrl,
+        video_url: ref(j.ref),
+        character_orientation: "video",
+        keep_original_sound: j.keepSound,
+        prompt,
+        ...m.elements ? { elements: [{ frontal_image_url: U.face, reference_image_urls: refs }] } : {}
+      }, ["elements", "keep_original_sound"]);
+    } else if (m.kind === "wanmotion") {
+      r = await submit2(m.ep, { image_url: j.frameUrl, video_url: ref(j.ref), prompt, adapt_motion: true }, ["adapt_motion", "prompt"]);
+    } else if (m.kind === "kling4") {
+      r = await submit2(m.ep, { prompt: refPrompt("@Image1", "@Video1"), image_urls: [j.frameUrl, U.face], video_urls: [ref(j.ref)], duration: secs(3, 30), resolution: "720p", aspect_ratio: "9:16", keep_audio: !!j.keepSound }, ["aspect_ratio"]);
+    } else {
+      r = await submit2(m.ep, {
+        prompt: refPrompt("Image 1", "Video 1"),
         reference_image_urls: [j.frameUrl, U.face],
         reference_video_urls: [ref(j.ref)],
-        duration: Math.max(2, Math.min(15, Math.round(j.seconds || 10))),
+        duration: secs(2, 15),
         resolution: "720p",
         aspect_ratio: "9:16",
-        audio: true
-      });
-    } else {
-      r = await submit2(m.ep, input, ["elements", "keep_original_sound"]);
+        ...m.kind === "happywan" ? { audio: true } : {}
+      }, ["aspect_ratio", "audio"]);
     }
   } else {
     const m = STYLE_MODELS.find((x) => x.id === j.model);
@@ -2299,7 +2313,7 @@ var routes = {
     currency: currency(),
     stripe: stripeEnabled(),
     packs: packs(),
-    catalog: publicCatalog(),
+    catalog: publicCatalog(oldApp(req)),
     styles: STYLES.map(({ id, icon, name, hint }) => ({ id, icon, name, hint })),
     examples: published(),
     tiktokDirect: ttEnabled()
@@ -2318,7 +2332,7 @@ var routes = {
   "POST /api/jobs": async (req, res) => {
     const k = clientKey(req);
     origin(req);
-    const j = await create(k, await body(req));
+    const j = await create(k, { ...await body(req), oldApp: oldApp(req) });
     json(res, { job: summary(j), credits: db.keys[k].credits });
   },
   "GET /api/jobs": async (req, res) => {
@@ -2560,6 +2574,14 @@ var routes = {
     remove2((await body(req)).id);
     json(res, { ok: true });
   },
+  "POST /api/admin/motion": async (req, res) => {
+    isAdmin(req);
+    const id = String((await body(req)).id || "");
+    if (!TREND_MODELS.some((m) => m.id === id)) throw new UserError("Нет такой нейросети.");
+    db.settings.motionModel = id;
+    save();
+    json(res, econReport());
+  },
   "POST /api/admin/prices": async (req, res) => {
     isAdmin(req);
     saveEcon(await body(req));
@@ -2687,7 +2709,7 @@ var LEGAL = {
       ["Qué datos usamos", "Las fotos y vídeos que subes para crear tu vídeo, el vídeo terminado, tu código personal y tu saldo de rubíes. No pedimos nombre ni contraseña."],
       ["Para qué", "Solo para crear tu vídeo de baile. Las fotos y vídeos se envían a proveedores de IA (fal.ai) únicamente para la generación."],
       ["Datos faciales", "Tus fotos y el vídeo de baile pueden mostrar caras. Las usamos solo como imágenes para generar el vídeo que pides. No hacemos reconocimiento ni identificación facial, no creamos ni guardamos plantillas faciales, no usamos la cámara TrueDepth y no usamos datos faciales para publicidad, analítica ni para entrenar modelos de IA."],
-      ["Quién recibe tus fotos y vídeos (IA de terceros)", "Nuestro servidor (snapdance.us, alojado en Railway) los envía a fal.ai (Features & Labels, Inc., EE. UU.), que ejecuta los modelos de IA Google Nano Banana Pro y Kling 2.6 (Kuaishou). La app de iOS pide tu permiso antes de la primera subida y puedes retirarlo en Ajustes. fal.ai trata los datos como nuestro proveedor según sus Términos y su Anexo de tratamiento de datos, que exigen a sus subencargados una protección no inferior. Pedimos a fal.ai que no guarde los datos de las solicitudes. Los términos de fal.ai le permiten usar datos de uso anonimizados o agregados para desarrollar sus servicios y modelos de IA. No vendemos tus datos ni los compartimos con nadie más, salvo obligación legal."],
+      ["Quién recibe tus fotos y vídeos (IA de terceros)", "Nuestro servidor (snapdance.us, alojado en Railway) los envía a fal.ai (Features & Labels, Inc., EE. UU.), que ejecuta los modelos de IA Google Nano Banana Pro y Kling (Kuaishou) o Wan (Alibaba). La app de iOS pide tu permiso antes de la primera subida y puedes retirarlo en Ajustes. fal.ai trata los datos como nuestro proveedor según sus Términos y su Anexo de tratamiento de datos, que exigen a sus subencargados una protección no inferior. Pedimos a fal.ai que no guarde los datos de las solicitudes. Los términos de fal.ai le permiten usar datos de uso anonimizados o agregados para desarrollar sus servicios y modelos de IA. No vendemos tus datos ni los compartimos con nadie más, salvo obligación legal."],
       ["Conservación y borrado de datos faciales", "Las fotos y vídeos de referencia se borran de nuestro servidor a los 3 días. Los vídeos terminados se borran a los 7 días; los archivos generados en fal.ai caducan a los 7 días. Al borrar un vídeo en la app de iOS también se borran al momento sus fotos y vídeo de origen. Nunca publicamos tus fotos o vídeos como ejemplos o anuncios sin tu permiso aparte. Podemos ver un vídeo terminado para atender una denuncia o una consulta de soporte."],
       ["Pagos", "En la app de iOS las compras se hacen con las compras dentro de la app de Apple. En la web los pagos los procesa Stripe. No vemos ni guardamos los datos de tu tarjeta."],
       ["Cookies y analítica", "Solo en la web (no en la app de iOS): Usamos almacenamiento local para recordar tu código e idioma, y herramientas de analítica (Google Analytics, píxeles de TikTok y Meta) para medir visitas y publicidad."],
@@ -2707,7 +2729,7 @@ var LEGAL = {
       ["What we use", "The photos and videos you upload to create your video, the finished video, your personal code and your ruby balance. We don't ask for a name or password."],
       ["Why", "Only to create your dance video. Photos and videos are sent to AI providers (fal.ai) solely for generation."],
       ["Face data", "Your photos and the dance video may show faces. We use them only as images to generate the video you asked for. We do not do face recognition or identification, we do not create or store faceprints or face templates, we do not use the TrueDepth camera, and we do not use face data for advertising, analytics or to train AI models."],
-      ["Who receives your photos and videos (third-party AI)", "Our server (snapdance.us, hosted by Railway) sends them to fal.ai (Features & Labels, Inc., USA), which runs the AI models Google Nano Banana Pro and Kling 2.6 (Kuaishou). The iOS app asks for your permission before the first upload, and you can withdraw it in Settings. fal.ai processes the data as our service provider under its Terms of Service and Data Processing Addendum, which require its subprocessors to give data protection no less protective than that addendum. We ask fal.ai not to store request data. fal.ai's terms allow it to use anonymized or aggregated usage data to develop its services and AI models. We do not sell your data or share it with anyone else, unless the law requires it."],
+      ["Who receives your photos and videos (third-party AI)", "Our server (snapdance.us, hosted by Railway) sends them to fal.ai (Features & Labels, Inc., USA), which runs the AI models Google Nano Banana Pro and Kling (Kuaishou) or Wan (Alibaba). The iOS app asks for your permission before the first upload, and you can withdraw it in Settings. fal.ai processes the data as our service provider under its Terms of Service and Data Processing Addendum, which require its subprocessors to give data protection no less protective than that addendum. We ask fal.ai not to store request data. fal.ai's terms allow it to use anonymized or aggregated usage data to develop its services and AI models. We do not sell your data or share it with anyone else, unless the law requires it."],
       ["Retention and deletion of face data", "Uploaded photos and reference videos are deleted automatically from our server after 3 days. Finished videos are deleted after 7 days; generated files at fal.ai are set to expire after 7 days. Deleting a video in the iOS app also removes its source photos and reference video from our server right away. We never publish your photos or videos as examples or ads without your separate permission. We may view a finished video to handle a report or a support request."],
       ["Payments", "In the iOS app, purchases are made with Apple In-App Purchase. On the website, payments are processed by Stripe. We never see or store your card details."],
       ["Cookies and analytics", "On the website only (not in the iOS app): We use local storage to remember your code and language, and analytics tools (Google Analytics, TikTok and Meta pixels) to measure visits and advertising."],
@@ -2727,7 +2749,7 @@ var LEGAL = {
       ["Какие данные", "Фото и видео, которые вы загружаете для создания ролика, готовое видео, ваш личный код и баланс рубинов. Имя и пароль мы не спрашиваем."],
       ["Зачем", "Только чтобы сделать ваше танцевальное видео. Фото и видео передаются ИИ-провайдерам (fal.ai) исключительно для генерации."],
       ["Данные лица", "На ваших фото и ролике с танцем могут быть лица. Мы используем их только как изображения, чтобы сделать заказанное видео. Мы не распознаём и не идентифицируем лица, не создаём и не храним биометрические шаблоны, не используем камеру TrueDepth и не используем данные лица для рекламы, аналитики или обучения ИИ."],
-      ["Кто получает ваши фото и видео (сторонний ИИ)", "Наш сервер (snapdance.us, хостинг Railway) передаёт их в fal.ai (Features & Labels, Inc., США), где работают ИИ-модели Google Nano Banana Pro и Kling 2.6 (Kuaishou). Приложение iOS спрашивает разрешение до первой загрузки, его можно отозвать в настройках. fal.ai обрабатывает данные как наш подрядчик по своим Условиям и соглашению об обработке данных, которое требует от субподрядчиков не меньшей защиты. Мы просим fal.ai не сохранять данные запросов. Условия fal.ai разрешают ему использовать обезличенные или агрегированные данные об использовании для развития своих сервисов и ИИ-моделей. Мы не продаём ваши данные и не передаём их другим, кроме случаев, требуемых законом."],
+      ["Кто получает ваши фото и видео (сторонний ИИ)", "Наш сервер (snapdance.us, хостинг Railway) передаёт их в fal.ai (Features & Labels, Inc., США), где работают ИИ-модели Google Nano Banana Pro и Kling (Kuaishou) или Wan (Alibaba). Приложение iOS спрашивает разрешение до первой загрузки, его можно отозвать в настройках. fal.ai обрабатывает данные как наш подрядчик по своим Условиям и соглашению об обработке данных, которое требует от субподрядчиков не меньшей защиты. Мы просим fal.ai не сохранять данные запросов. Условия fal.ai разрешают ему использовать обезличенные или агрегированные данные об использовании для развития своих сервисов и ИИ-моделей. Мы не продаём ваши данные и не передаём их другим, кроме случаев, требуемых законом."],
       ["Хранение и удаление данных лица", "Фото и ролики-образцы удаляются с нашего сервера через 3 дня. Готовые видео — через 7 дней; созданные файлы на fal.ai истекают через 7 дней. Удаление видео в приложении iOS сразу удаляет и исходные фото и ролик. Мы не публикуем ваши фото и видео как примеры или рекламу без отдельного разрешения. Мы можем посмотреть готовое видео, чтобы разобрать жалобу или обращение в поддержку."],
       ["Оплата", "В приложении iOS покупки проходят через встроенные покупки Apple. На сайте платежи обрабатывает Stripe. Мы не видим и не храним данные карты."],
       ["Cookies и аналитика", "Только на сайте (не в приложении iOS): Мы храним в браузере ваш код и язык и используем аналитику (Google Analytics, пиксели TikTok и Meta), чтобы измерять посещения и рекламу."],
