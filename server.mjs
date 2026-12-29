@@ -2942,6 +2942,7 @@ function serveStatic(req, res, pathname) {
     return res.end("tiktok-developers-site-verification=" + tv[1]);
   }
   if (pathname === "/app") return sendHtml(req, res, 200, appPage(req));
+  if (pathname === "/google1fb72916db470e8e.html") { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); return res.end("google-site-verification: google1fb72916db470e8e.html"); }
   if (pathname === "/llms.txt") { res.writeHead(200, { "content-type": "text/markdown; charset=utf-8" }); return res.end(llmsText(req)); }
   res.writeHead(302, { location: "/" });
   res.end();
