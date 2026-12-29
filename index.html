@@ -216,6 +216,12 @@ label.f { display: grid; gap: 6px; font-size: 13px; font-weight: 700; color: var
 .wishmic { display: block; font-size: 14px; }
 .wishmic[hidden] { display: none; }
 .wishnote { opacity: .65; font-size: 12px; }
+details.glbox > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+details.glbox > summary::-webkit-details-marker { display: none; }
+details.glbox > summary::after { content: "▾"; margin-left: auto; opacity: .7; }
+details.glbox[open] > summary::after { content: "▴"; }
+details.glbox > .glrow { margin-top: 8px; }
+details.glbox .picked { font-style: normal; font-size: 18px; }
 .glbox { display: grid; gap: 8px; margin-bottom: 4px; }
 .glrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .glchip { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 10px 4px; border: 1px solid var(--line); border-radius: 12px; background: none; color: inherit; font: 600 11.5px/1.25 var(--f); cursor: pointer; overflow-wrap: anywhere; }
@@ -496,14 +502,14 @@ img, video, iframe { max-width: 100% !important; height: auto; }
           <button type="button" id="wishMic" class="glchip wishmic" hidden data-t="wish.mic">🎤 Decirlo con la voz</button>
           <small class="wishnote" data-t="wish.note">El baile se copia del vídeo; tu texto cambia detalles: ropa, ambiente, gestos.</small>
         </div>
-        <div class="glbox"><b data-t="loc.label">📍 Dónde bailarás</b>
+        <details class="glbox"><summary><b data-t="loc.label">📍 Dónde bailarás</b><em class="picked"></em></summary>
           <div class="glrow" id="plRow"><button type="button" class="glchip on" data-pl="photo" aria-pressed="true"><i>🖼</i><span data-t="pl.photo">Como en la foto</span></button><button type="button" class="glchip" data-pl="video" aria-pressed="false"><i>🎬</i><span data-t="pl.video">Como en el vídeo</span></button><button type="button" class="glchip" data-pl="street" aria-pressed="false"><i>🏙</i><span data-t="pl.street">Calle</span></button><button type="button" class="glchip" data-pl="room" aria-pressed="false"><i>🛏</i><span data-t="pl.room">Habitación</span></button><button type="button" class="glchip" data-pl="gym" aria-pressed="false"><i>🪩</i><span data-t="pl.gym">Estudio de baile</span></button><button type="button" class="glchip" data-pl="party" aria-pressed="false"><i>🎉</i><span data-t="pl.party">Fiesta</span></button><button type="button" class="glchip" data-pl="beach" aria-pressed="false"><i>🏖</i><span data-t="pl.beach">Playa</span></button><button type="button" class="glchip" data-pl="park" aria-pressed="false"><i>🌳</i><span data-t="pl.park">Parque</span></button><button type="button" class="glchip" data-pl="kitchen" aria-pressed="false"><i>🍳</i><span data-t="pl.kitchen">Cocina</span></button><button type="button" class="glchip" data-pl="office" aria-pressed="false"><i>💼</i><span data-t="pl.office">Oficina</span></button><button type="button" class="glchip" data-pl="club" aria-pressed="false"><i>🎧</i><span data-t="pl.club">Discoteca</span></button><button type="button" class="glchip" data-pl="rooftop" aria-pressed="false"><i>🌇</i><span data-t="pl.rooftop">Azotea al atardecer</span></button></div>
           <input type="hidden" id="placeSel" value="photo">
-        </div>
-        <div class="glbox"><b data-t="gl.label">🕶 Gafas (si prefieres que no te reconozcan)</b>
+        </details>
+        <details class="glbox"><summary><b data-t="gl.label">🕶 Gafas (si prefieres que no te reconozcan)</b><em class="picked"></em></summary>
           <div class="glrow" id="glRow"><button type="button" class="glchip on" data-gl="none" aria-pressed="true"><i>🚫</i><span data-t="gl.none">Sin gafas</span></button><button type="button" class="glchip" data-gl="black" aria-pressed="false"><i>🕶</i><span data-t="gl.black">Gafas de sol negras</span></button><button type="button" class="glchip" data-gl="aviator" aria-pressed="false"><i>🕶</i><span data-t="gl.aviator">Aviador</span></button><button type="button" class="glchip" data-gl="round" aria-pressed="false"><i>👓</i><span data-t="gl.round">Redondas retro</span></button><button type="button" class="glchip" data-gl="mirror" aria-pressed="false"><i>🥽</i><span data-t="gl.mirror">Deportivas espejo</span></button><button type="button" class="glchip" data-gl="cateye" aria-pressed="false"><i>😼</i><span data-t="gl.cateye">Ojos de gato</span></button><button type="button" class="glchip" data-gl="heart" aria-pressed="false"><i>💗</i><span data-t="gl.heart">Corazones</span></button><button type="button" class="glchip" data-gl="clear" aria-pressed="false"><i>👓</i><span data-t="gl.clear">Gafas transparentes</span></button></div>
           <input type="hidden" id="glasses" value="none">
-        </div>
+        </details>
         <div class="checks"><label><input type="checkbox" id="consent"> <span data-t="ok.consent">Tengo el permiso de la persona de la foto y es mayor de 18 años.</span></label></div>
         <button class="btn wide huge" id="go"></button>
         <p class="from" id="fromPrice" hidden></p>
@@ -943,6 +949,8 @@ const NUM_LOC = { es: "es-ES", en: "en-GB", ru: "ru-RU", fr: "fr-FR", de: "de-DE
       try { rec.start(); } catch { rec.onend(); }
     };
   })();
+  const showPicked = row => { const i = $(row).querySelector(".glchip.on i"); $(row).closest("details").querySelector(".picked").textContent = i ? i.textContent : ""; };
+  for (const row of ["plRow", "glRow"]) { $(row).addEventListener("click", () => showPicked(row)); showPicked(row); }
   $("plRow").onclick = e => { const b = e.target.closest("[data-pl]"); if (!b) return; $("placeSel").value = b.dataset.pl; $("plRow").querySelectorAll("[data-pl]").forEach(o => { o.classList.toggle("on", o === b); o.setAttribute("aria-pressed", o === b); }); };
   $("glRow").onclick = e => { const b = e.target.closest("[data-gl]"); if (!b) return; $("glasses").value = b.dataset.gl; $("glRow").querySelectorAll("[data-gl]").forEach(o => { o.classList.toggle("on", o === b); o.setAttribute("aria-pressed", o === b); }); };
   $("lang").onchange = () => { const l = $("lang").value; store.set("sd-lang", l); try { document.cookie = `site_lang=${l}; path=/; max-age=31536000; samesite=lax`; } catch {} location.href = LANG_PATH[l] + location.search.replace(/[?&]lang=\w+/, "") + location.hash; };
