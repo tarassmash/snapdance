@@ -727,7 +727,7 @@ async function watermarkOnly(src, out) {
   if (!fs3.existsSync(out) || fs3.statSync(out).size < 1e4) throw new Error("ffmpeg: пустой результат");
   return out;
 }
-async function finish({ video, audioFrom, out, look = "none", startAt = 0, fps = 30 }) {
+async function finish({ video, audioFrom, out, look = "none", startAt = 0, fps = 30, maxSec = 0 }) {
   const info = await probe2(video).catch(() => ({ duration: 0, width: 0, height: 0, audio: false }));
   const ss = info.duration > startAt + 2 ? startAt : 0;
   fps = fps > 30 ? 60 : 30;
@@ -792,6 +792,8 @@ async function finish({ video, audioFrom, out, look = "none", startAt = 0, fps =
     "mp42",
     out
   );
+  // не длиннее ролика-образца: хвост, который модель дорисовала сама, отрезаем
+  if (maxSec > ss + 1) args.splice(args.length - 1, 0, "-t", String(maxSec - ss));
   await exec(FFMPEG, args);
   if (!fs3.existsSync(out) || fs3.statSync(out).size < 1e4) throw new Error("ffmpeg: \u043F\u0443\u0441\u0442\u043E\u0439 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442");
   return out;
@@ -1157,6 +1159,7 @@ async function startVideo(j) {
     };
     // Тест HappyWan (Wan 4.0): только для ключей из WAN_TEST_KEYS, остальные идут на Kling.
     const wanTest = (process.env.WAN_TEST_KEYS || "").split(",").map((k) => normKey(k)).filter(Boolean).includes(j.key);
+    j.wan = wanTest;
     if (wanTest) {
       j.notes.push("тест: HappyWan reference-to-video");
       r = await submit2("alibaba/happy-wan/reference-to-video", {
@@ -1275,8 +1278,10 @@ async function post(j) {
   try {
     const fps = j.enhancedUrl && j.phone !== "cheap" ? 60 : 30;
     const v = await local(work, `tmp-${j.id}-v.mp4`);
-    const a = work !== j.videoUrl ? await local(j.videoUrl, `tmp-${j.id}-a.mp4`).catch(() => "") : "";
-    await finish({ video: v, audioFrom: a, out, look: j.phone, startAt: j.mode === "style" ? 0.5 : 0.3, fps });
+    // HappyWan сочиняет звук сама, поэтому для неё берём оригинальный звук из ролика
+    const own = j.wan && j.keepSound && j.ref ? path4.join(MEDIA_DIR, path4.basename(j.ref)) : "";
+    const a = own && fs4.existsSync(own) ? own : work !== j.videoUrl ? await local(j.videoUrl, `tmp-${j.id}-a.mp4`).catch(() => "") : "";
+    await finish({ video: v, audioFrom: a, out, look: j.phone, startAt: j.mode === "style" ? 0.5 : 0.3, fps, maxSec: j.wan ? j.seconds : 0 });
   } catch (e) {
     j.notes.push("\u043E\u0431\u0440\u0430\u0431\u043E\u0442\u043A\u0430: " + e.message);
     try {
