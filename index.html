@@ -210,6 +210,14 @@ label.f { display: grid; gap: 6px; font-size: 13px; font-weight: 700; color: var
 .exrow { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 240px); gap: 12px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; }
 .ex { scroll-snap-align: start; margin: 0; }
 .ex .vbox { position: relative; aspect-ratio: 9 / 16; border-radius: 18px; overflow: hidden; background: #000; border: 1px solid var(--line); cursor: pointer; }
+.ex .tapplay { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font: 700 22px/56px var(--f); text-align: center; pointer-events: none; display: none; }
+@media (hover: none) { .ex .vbox:not(.playing) .tapplay { display: block; } }
+.adv { margin: 0 0 22px; }
+.adv h2 { font: 800 clamp(20px, 3vw, 26px)/1.15 var(--f-d); margin: 0 0 12px; letter-spacing: -.02em; }
+.advgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.advgrid div { border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; }
+.advgrid b { display: block; margin-bottom: 4px; color: var(--lime); }
+.advgrid p { margin: 0; font-size: 14px; color: var(--muted); }
 .ex video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ex .before { position: absolute; left: 10px; top: 10px; width: 34%; aspect-ratio: 3 / 4; border-radius: 10px; overflow: hidden; border: 2px solid #fff; box-shadow: 0 6px 18px rgba(0,0,0,.45); background: #222; }
 .ex .before img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -424,6 +432,17 @@ img, video, iframe { max-width: 100% !important; height: auto; }
       <p data-t="hero2.p">Sube una foto, elige un baile y pulsa un botón. En unos minutos tienes un vídeo vertical listo para TikTok.</p>
       <a class="btn" href="#start" data-t="hero.cta">💃 Crear mi baile</a>
       <a class="store-btn" href="https://apps.apple.com/app/id6837738468"><img src="https://tools.applemediaservices.com/api/badges/download-on-the-app-store/black/es-es" data-ta="src:hero.badge;alt:hero.store" alt="Descárgalo en el App Store" height="48"></a>
+    </div>
+  </section>
+
+  <section class="adv">
+    <h2 data-t="adv.h">Por qué SnapDance es diferente</h2>
+    <div class="advgrid">
+      <div><b data-t="adv.1t">Cualquier baile, no plantillas</b><p data-t="adv.1p">Olvídate de las mismas plantillas repetidas. Elige cualquier vídeo de TikTok o de donde quieras, súbelo y ese será tu baile.</p></div>
+      <div><b data-t="adv.2t">Tú eres la estrella</b><p data-t="adv.2p">Con tu foto, el baile lo haces tú: tu cara, tu cuerpo y tu ropa.</p></div>
+      <div><b data-t="adv.3t">IA de última generación</b><p data-t="adv.3p">Usamos tecnologías de vídeo de las más nuevas y las actualizamos según aparecen mejores.</p></div>
+      <div><b data-t="adv.4t">Sin suscripción</b><p data-t="adv.4p">Compras rubíes cuando quieres y pagas solo por tus vídeos. Los rubíes no caducan.</p></div>
+      <div><b data-t="adv.5t">Flexible y con gran calidad</b><p data-t="adv.5p">Elige el clip, el lugar y los detalles. Recibes un vídeo vertical 9:16 realista, con el sonido original.</p></div>
     </div>
   </section>
 
@@ -820,7 +839,10 @@ Object.assign(I18N.ru, {"faq.h": "Частые вопросы", "foot.privacy": 
   // ---------- язык (ES по умолчанию) ----------
   // язык задаёт адрес: / — испанский, /en, /ru (так их видят поисковики);
   // при первом заходе человека переводим на версию на языке его телефона
-  const LANGS = ["es", "en", "ru"], LANG_PATH = { es: "/", en: "/en", ru: "/ru" };
+  Object.assign(I18N.es, {"adv.h": "Por qué SnapDance es diferente", "adv.1t": "Cualquier baile, no plantillas", "adv.1p": "Olvídate de las mismas plantillas repetidas. Elige cualquier vídeo de TikTok o de donde quieras, súbelo y ese será tu baile.", "adv.2t": "Tú eres la estrella", "adv.2p": "Con tu foto, el baile lo haces tú: tu cara, tu cuerpo y tu ropa.", "adv.3t": "IA de última generación", "adv.3p": "Usamos tecnologías de vídeo de las más nuevas y las actualizamos según aparecen mejores.", "adv.4t": "Sin suscripción", "adv.4p": "Compras rubíes cuando quieres y pagas solo por tus vídeos. Los rubíes no caducan.", "adv.5t": "Flexible y con gran calidad", "adv.5p": "Elige el clip, el lugar y los detalles. Recibes un vídeo vertical 9:16 realista, con el sonido original."});
+Object.assign(I18N.en, {"adv.h": "Why SnapDance is different", "adv.1t": "Any dance, not templates", "adv.1p": "Forget the same repeating presets. Pick any video from TikTok or anywhere else, upload it, and that is your dance.", "adv.2t": "You are the star", "adv.2p": "With your photo it is you dancing: your face, your body, your outfit.", "adv.3t": "Latest AI technology", "adv.3p": "We use some of the newest video AI and upgrade as better models appear.", "adv.4t": "No subscription", "adv.4p": "Buy rubies when you want and pay only for your videos. Rubies never expire.", "adv.5t": "Flexible and high quality", "adv.5p": "Choose the clip, the place and the details. You get a realistic vertical 9:16 video with the original sound."});
+Object.assign(I18N.ru, {"adv.h": "Чем SnapDance лучше", "adv.1t": "Любой танец, а не шаблоны", "adv.1p": "Никаких надоевших одинаковых заготовок. Берите любое видео из TikTok или откуда угодно, загружайте — и это ваш танец.", "adv.2t": "Танцуете именно вы", "adv.2p": "По вашему фото танцуете вы: ваше лицо, фигура и одежда.", "adv.3t": "Самые новые технологии", "adv.3p": "Мы используем новейшие нейросети для видео и обновляем их, когда выходят лучшие.", "adv.4t": "Без подписки", "adv.4p": "Покупайте рубины, когда нужно, и платите только за свои видео. Рубины не сгорают.", "adv.5t": "Гибко и очень качественно", "adv.5p": "Выбирайте ролик, место и детали. На выходе реалистичное вертикальное видео 9:16 с оригинальным звуком."});
+const LANGS = ["es", "en", "ru"], LANG_PATH = { es: "/", en: "/en", ru: "/ru" };
   const isBot = /bot|crawl|spider|slurp|lighthouse|inspectiontool|preview/i.test(navigator.userAgent);
   const byDevice = () => { const l = (navigator.languages?.[0] || navigator.language || "").toLowerCase().slice(0, 2); return ["es", "ca", "gl", "eu"].includes(l) ? "es" : ["ru", "uk", "be", "kk"].includes(l) ? "ru" : "en"; };
   const pageLang = LANGS.includes(window.__PAGE_LANG) ? window.__PAGE_LANG : "es";
@@ -1261,10 +1283,10 @@ Object.assign(I18N.ru, {"faq.h": "Частые вопросы", "foot.privacy": 
   function renderExamples(list) {
     $("exs").hidden = !list?.length; if (!list?.length) return;
     $("exRow").innerHTML = list.map(x => `<figure class="ex"><div class="vbox" data-ex>
-        <video src="${esc(x.after)}" ${x.poster ? `poster="${esc(x.poster)}"` : ""} muted loop playsinline preload="metadata"></video>
+        <video src="${esc(x.after)}${x.poster ? "" : "#t=0.1"}" ${x.poster ? `poster="${esc(x.poster)}"` : ""} muted loop playsinline webkit-playsinline x5-playsinline disablepictureinpicture disableremoteplayback preload="metadata"></video>
         <div class="before"><img src="${esc(x.before)}" alt="${t("ex.beforeAlt")}" loading="lazy"><span class="lbl">${t("ex.before")}</span></div>
         <svg class="arr" viewBox="0 0 100 100" aria-hidden="true"><path class="ln" d="M8 14 C 52 6, 84 30, 80 82"/><path class="hd" d="M66 70 L80 86 L92 68"/></svg>
-        <span class="lbl after">${t("ex.after")}</span><span class="snd">🔇</span>
+        <span class="lbl after">${t("ex.after")}</span><span class="snd">🔇</span><span class="tapplay" aria-hidden="true">▶</span>
         <div class="feed" aria-hidden="true">
           <div class="side">
             <span class="av"></span>
@@ -1278,6 +1300,8 @@ Object.assign(I18N.ru, {"faq.h": "Частые вопросы", "foot.privacy": 
         ${x.caption ? `<figcaption>${esc(x.caption)}</figcaption>` : ""}</figure>`).join("");
     const vids = [...$("exRow").querySelectorAll("video")];
     const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const TOUCH = matchMedia("(hover: none)").matches; // на телефоне ролик запускается только по нажатию
+    vids.forEach(v => { v.onplay = () => v.closest("[data-ex]").classList.add("playing"); v.onpause = () => v.closest("[data-ex]").classList.remove("playing"); });
     const nf = new Intl.NumberFormat(L === "ru" ? "ru-RU" : L === "es" ? "es-ES" : "en-US", { notation: "compact", maximumFractionDigits: 1 });
     // у каждого примера свои итоговые цифры: просмотры растут с 1 примерно до 10–25 тысяч
     const goals = (i) => { const v = 10400 + ((i * 7919) % 14600); return { views: v, likes: Math.round(v * (0.11 + (i % 4) * 0.02)), comments: Math.round(v * 0.006) + 3, shares: Math.round(v * 0.013) + 5 }; };
@@ -1306,7 +1330,7 @@ Object.assign(I18N.ru, {"faq.h": "Частые вопросы", "foot.privacy": 
     if ("IntersectionObserver" in window) {
       const io = new IntersectionObserver(es => es.forEach(e => {
         const f = feeds.find(x => x.box.contains(e.target)); if (!f) return;
-        if (e.isIntersecting) { if (!RM) e.target.play().catch(() => {}); if (!f.ran) { f.ran = true; runFeed(f); } }
+        if (e.isIntersecting) { if (!RM && !TOUCH) e.target.play().catch(() => {}); if (!f.ran) { f.ran = true; runFeed(f); } }
         else { e.target.pause(); stopFeed(f); f.ran = false; f.box.querySelector(".like").classList.remove("on"); }
       }), { threshold: .5 });
       vids.forEach(v => io.observe(v));
