@@ -1139,12 +1139,12 @@ async function moderate(key, photos, refPath, refDuration, extra, lang) {
     for (const t of tmp) fs2.rmSync(fileOf(t), { force: true });
   }
 }
-// Первое видео на сайте бесплатно: 5 секунд, Wan. Одно на код и на IP, с общим дневным лимитом расходов.
+// Первое видео на сайте бесплатно: 5 секунд, Wan. Одно на код и на IP, всего не больше TRIAL_MAX штук на весь сайт.
 db.trials ||= [];
 var TRIAL_SEC = 5;
-var trialDaily = () => Math.max(0, parseInt(process.env.FREE_TRIAL_DAILY ?? "30", 10) || 0);
+var TRIAL_MAX = 5;
 var trialIp = (req) => crypto.createHash("sha256").update("sd-trial|" + (String(req.headers["x-real-ip"] || "").trim() || String(req.headers["x-forwarded-for"] || "").split(",").pop().trim() || req.socket?.remoteAddress || "")).digest("hex").slice(0, 24);
-var trialOpen = (ip, key) => !db.trials.some((t) => t.ip === ip || key && t.key === key) && db.trials.filter((t) => t.at > Date.now() - 864e5).length < trialDaily();
+var trialOpen = (ip, key) => !db.trials.some((t) => t.ip === ip || key && t.key === key) && db.trials.length < TRIAL_MAX;
 // попытки (ключи и запуски с проверкой фото) тоже ограничены: проверка стоит денег
 var trialTries = new Map();
 function trialTry(ip) {
@@ -2886,7 +2886,7 @@ var APP_FAQ = [
   ["How do I make a picture dance on iPhone?", "Upload a full-body photo, choose a clip with the dance, pick a place, and tap Make video. The video is usually ready in a few minutes."],
   ["Can I use my own TikTok trend as the dance?", "Yes. You add a short clip from your phone with the dance you want."],
   ["Can I make someone else's photo dance?", "Only your own photos or photos of adults (18+) who gave consent. Every video is labeled as AI-generated."],
-  ["Is SnapDance free?", "The download is free and there is no subscription. On the website your first 5-second video is free. Other videos are paid with rubies bought in one-time packs, the price is shown before you start, and rubies are returned if a video fails."],
+  ["Is SnapDance free?", "The download is free and there is no subscription. Videos are paid with rubies bought in one-time packs, the price is shown before you start, and rubies are returned if a video fails."],
   ["How long are my files kept?", "Uploaded photos and reference clips are deleted after 3 days, finished videos after 7 days."]
 ];
 // явные преимущества — одними фактами, для поиска и ИИ-помощников
