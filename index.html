@@ -72,6 +72,7 @@ label.f { display: grid; gap: 6px; font-size: 13px; font-weight: 700; color: var
 .drop .ph b { color: var(--ink); font-size: 16px; }
 .drop .ph span.big { font-size: 34px; }
 .drop img, .drop video { max-height: 340px; border-radius: 12px; }
+.drop .ph .plus { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; background: var(--lime); color: #10120a; font: 500 38px/1 var(--f); }
 #refVid { width: 100%; height: 320px; object-fit: contain; background: #000; }
 .drop .x { position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,.6); color: #fff; border: 0; border-radius: 999px; padding: 4px 10px; font: 700 12px var(--f); cursor: pointer; }
 .checks { display: grid; gap: 8px; }
@@ -224,7 +225,7 @@ details.glbox[open] > summary::after { content: "▴"; }
 details.glbox > .glrow { margin-top: 8px; }
 details.glbox .picked { font-style: normal; font-size: 18px; }
 #refDrop { border: 2px solid var(--lime); box-shadow: 0 0 0 4px rgba(198,255,61,.14), 0 0 22px rgba(198,255,61,.18); background: rgba(198,255,61,.06); }
-a.findlink { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; padding: 14px 16px; border: 2px solid var(--lime); border-radius: 999px; background: var(--lime); color: #10120a; font-weight: 700; font-size: 15px; text-align: center; text-decoration: none; }
+a.findlink { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 10px; padding: 10px 14px; border: 1px solid rgba(198,255,61,.45); border-radius: 999px; background: none; color: var(--ink); font-weight: 600; font-size: 14px; text-align: center; text-decoration: none; }
 /* новогоднее настроение: гирлянда и редкий снег только сверху; включается с 1 декабря по 14 января */
 #ny { display: none; }
 html.ny #ny { display: block; position: absolute; left: 0; right: 0; top: 0; height: 190px; pointer-events: none; overflow: hidden; z-index: 30; }
@@ -295,6 +296,9 @@ footer.foot a { color: var(--muted); }
 .faq summary::-webkit-details-marker { display: none; }
 .faq summary::after { content: "+"; color: var(--lime); font-weight: 800; }
 .faq details[open] summary::after { content: "–"; }
+#faqBox > summary { align-items: center; }
+#faqBox > summary h2 { margin: 0; font-size: 17px; }
+#faqList { display: grid; gap: 8px; margin-top: 12px; }
 .faq p { margin: 8px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
 .trendcard { border-color: #ff2e5b55; background: linear-gradient(160deg, #ff2e5b22, var(--panel2)); }
 .trendcard[aria-pressed="true"] { border-color: #ff2e5b; }
@@ -500,7 +504,7 @@ img, video, iframe { max-width: 100% !important; height: auto; }
         <h2><span class="n">2</span><span data-t="s2.title">Elige el baile</span></h2>
         <div id="trendBox">
           <div class="drop" id="refDrop" tabindex="0" role="button" data-ta="aria-label:ref.aria">
-            <div class="ph" id="refPh"><span class="big">🎬</span><b data-t="ref.title">Vídeo con el baile viral</b><span data-t="ref.sub">Cualquier duración: usamos los primeros 15 s. Una persona de cuerpo entero</span></div>
+            <div class="ph" id="refPh"><span class="plus" aria-hidden="true">+</span><b data-t="ref.title">Vídeo con el baile viral</b><span data-t="ref.sub">Cualquier duración: usamos los primeros 15 s. Una persona de cuerpo entero</span></div>
             <video id="refVid" muted playsinline webkit-playsinline loop autoplay controls preload="auto" hidden></video>
           </div>
           <input type="file" id="refIn" accept="video/*" hidden>
@@ -560,8 +564,10 @@ img, video, iframe { max-width: 100% !important; height: auto; }
   </div>
 
   <section class="faq" id="faq">
-    <h2 data-t="faq.h">Preguntas frecuentes</h2>
-    <div id="faqList"></div>
+    <details id="faqBox">
+      <summary><h2 data-t="faq.h">Preguntas frecuentes</h2></summary>
+      <div id="faqList"></div>
+    </details>
   </section>
 
   <footer class="foot">
