@@ -26,9 +26,11 @@ jobs:
           xcrun simctl launch "$DEV" us.snapdance.app -AppleLanguages "(en)" -sdExamples; sleep 45
           xcrun simctl terminate "$DEV" us.snapdance.app
           mkdir -p /tmp/st/preview
-          xcrun simctl launch "$DEV" us.snapdance.app -AppleLanguages "(en)" -sdExamples -sdTour; sleep 9
+          # сначала запись, потом запуск: так листание гарантированно попадает в ролик (начало обрезается потом)
           xcrun simctl io "$DEV" recordVideo --codec h264 --force /tmp/st/preview/en.mov &
-          REC=$!; sleep 34; kill -INT $REC; wait $REC || true
+          REC=$!; sleep 6
+          xcrun simctl launch "$DEV" us.snapdance.app -AppleLanguages "(en)" -sdExamples -sdTour; sleep 55
+          kill -INT $REC; wait $REC || true
           ls -la /tmp/st/preview
           cd /tmp/st && git init -q -b store-preview && git add . \
             && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "app preview recording" \

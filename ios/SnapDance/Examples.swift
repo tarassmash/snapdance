@@ -45,11 +45,11 @@ struct ExamplesSection: View {
                     #if DEBUG
                     // запись превью для App Store: лента «до/после» листается сама
                     guard ProcessInfo.processInfo.arguments.contains("-sdTour"), !examples.isEmpty else { return }
-                    try? await Task.sleep(nanoseconds: 16_000_000_000)
+                    try? await Task.sleep(nanoseconds: 13_000_000_000)
                     for ex in shown.dropFirst() {
                         if Task.isCancelled { return }
                         withAnimation(.easeInOut(duration: 0.8)) { row.scrollTo(ex.id, anchor: .leading) }
-                        try? await Task.sleep(nanoseconds: 4_200_000_000)
+                        try? await Task.sleep(nanoseconds: 3_800_000_000)
                     }
                     #endif
                 }
