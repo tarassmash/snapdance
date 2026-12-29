@@ -53,7 +53,7 @@ var T = [
 ];
 var langOf = (req) => {
   const l = String(req.headers["x-lang"] || "").toLowerCase();
-  return l === "en" || l === "ru" ? l : "es";
+  return l === "en" || l === "ru" ? l : ["fr", "de", "sv"].includes(l) ? "en" : "es";
 };
 function tr(msg, lang) {
   if (lang === "ru" || !msg) return msg;
@@ -262,8 +262,8 @@ function createCheckout({ pack, currency: currency2, key, origin: origin2, lang,
   return stripe("POST", "/v1/checkout/sessions", {
     mode: "payment",
     locale: ["es", "en", "ru"].includes(lang) ? lang : "es",
-    success_url: `${origin2}${lang === "en" ? "/en" : lang === "ru" ? "/ru" : "/"}?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${origin2}${lang === "en" ? "/en" : lang === "ru" ? "/ru" : "/"}?canceled=1`,
+    success_url: `${origin2}${HOME_PATH[lang] || "/"}?session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${origin2}${HOME_PATH[lang] || "/"}?canceled=1`,
     allow_promotion_codes: "true",
     line_items: {
       0: {
@@ -897,6 +897,7 @@ var PHONE = {
 };
 var PLACE = {
   photo: "Keep the same location, background and outfit as in the photo.",
+  video: "Keep the location and background of the first frame for the whole video; keep the same outfit.",
   street: "Outdoors on a busy city street in daylight; keep the same outfit.",
   room: "In a cozy bedroom with fairy lights; keep the same outfit.",
   gym: "In a bright dance studio with a mirror wall; keep the same outfit.",
@@ -1174,6 +1175,17 @@ var refsFor = (face, all, frame) => {
   const r = [...all.filter((u) => u !== face), frame].filter((u, i, a) => u && a.indexOf(u) === i).slice(0, 3);
   return r.length ? r : [face];
 };
+// «фон как на видео»: кадр из ролика-образца — только как пример места для первого кадра
+async function refBackground(j) {
+  try {
+    const out = path4.join(MEDIA_DIR, `${j.id}.bg.jpg`);
+    await exec(FFMPEG, ["-y", "-hide_banner", "-loglevel", "error", "-ss", "0.5", "-i", path4.join(MEDIA_DIR, path4.basename(j.ref)), "-frames:v", "1", "-q:v", "2", out]);
+    return ref(`/media/${j.id}.bg.jpg`);
+  } catch (e) {
+    j.notes.push("фон из ролика не получился: " + e.message);
+    return "";
+  }
+}
 async function startFrame(j) {
   const fm = FRAME_MODELS.find((m) => m.id === j.frame);
   if (!fm?.ep) {
@@ -1183,18 +1195,19 @@ async function startFrame(j) {
   const U = urls(j);
   const style = STYLES.find((s) => s.id === j.style);
   const action = j.mode === "style" ? `starting to dance: ${style.moves.split(":")[0]}` : "in the middle of a dance move";
+  const bg = j.place === "video" && j.ref ? await refBackground(j) : "";
   const prompt = [
     "Create one still frame taken from a vertical 9:16 smartphone video.",
     j.photos.filter(Boolean).length > 1 ? "All reference photos show the same person (full body and face close-ups). The first photo shows the outfit and body." : "",
     "Show this same person: keep the exact face, facial features, skin tone, age, hairstyle, body type and outfit. The face is clearly visible and sharp, turned toward the camera.",
     GLASSES[j.glasses] ? `Add ${GLASSES[j.glasses]} on the person's face, worn naturally.` : "",
-    PLACE[j.place],
+    bg ? "The LAST reference image is a frame from a different video: use ONLY its location, background and lighting as the setting. Never copy the face, body or clothes of anyone in that last image." : PLACE[j.place],
     `Full body visible, caught naturally ${action}, candid and mid-motion, not posing for a photo. Use a different camera angle and framing than the original photo.`,
     CAM[j.cam],
     PHONE[j.phone],
     "No text, no watermark."
   ].filter(Boolean).join(" ");
-  const r = await submit2(fm.ep, { prompt, image_urls: [U.main, ...U.all.filter((u) => u !== U.main)].slice(0, 3), num_images: 1, aspect_ratio: "9:16", resolution: "2K", output_format: "jpeg" }, ["resolution", "output_format"]);
+  const r = await submit2(fm.ep, { prompt, image_urls: [...[U.main, ...U.all.filter((u) => u !== U.main)].slice(0, 3), ...bg ? [bg] : []], num_images: 1, aspect_ratio: "9:16", resolution: "2K", output_format: "jpeg" }, ["resolution", "output_format"]);
   if (!r.ok) {
     j.notes.push("\u043F\u0435\u0440\u0432\u044B\u0439 \u043A\u0430\u0434\u0440 \u043D\u0435 \u0437\u0430\u043F\u0443\u0441\u0442\u0438\u043B\u0441\u044F: " + r.error.admin);
     refund(j.key, j.parts.frame);
@@ -2351,7 +2364,7 @@ var routes = {
     if (!j) throw new UserError2("Video not found.", 404);
     const day = Date.now() - 864e5, ip = reportIp(req);
     if (db.reports.filter((r) => r.ip === ip && r.created > day).length >= 20) throw new UserError2("Too many reports.", 429);
-    const r = { id: newId(), created: Date.now(), link: "/media/sd-" + j.id + ".mp4", email: "(in-app report)", reason: ["consent", "minor", "sexual", "other"].includes(b.reason) ? b.reason : "other", details: "Reported from the iOS app", lang: ["es", "en", "ru"].includes(b.lang) ? b.lang : "en", status: "new", ip, job: j.id };
+    const r = { id: newId(), created: Date.now(), link: "/media/sd-" + j.id + ".mp4", email: "(in-app report)", reason: ["consent", "minor", "sexual", "other"].includes(b.reason) ? b.reason : "other", details: "Reported from the iOS app", lang: HOME_LANGS.includes(b.lang) ? b.lang : "en", status: "new", ip, job: j.id };
     db.reports.unshift(r);
     if (db.reports.length > 2000) db.reports.length = 2000;
     save();
@@ -2373,7 +2386,7 @@ var routes = {
     const pack = packs().find((p) => p.id === b.pack);
     if (!pack) throw new UserError2("\u041F\u0430\u043A\u0435\u0442 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D.");
     const key = db.keys[normKey(b.key)] ? normKey(b.key) : "";
-    const s = await createCheckout({ pack, currency: currency(), key, origin: origin(req), lang: ["es", "en", "ru"].includes(b.lang) ? b.lang : langOf(req), brand: BRAND });
+    const s = await createCheckout({ pack, currency: currency(), key, origin: origin(req), lang: HOME_LANGS.includes(b.lang) ? b.lang : langOf(req), brand: BRAND });
     json(res, { url: s.url });
   },
   "GET /api/checkout/confirm": async (req, res, url) => {
@@ -2622,9 +2635,10 @@ var routes = {
 // src/seo.mjs — главная в трёх языках (/, /en, /ru), разметка для Google и ИИ-поисковиков,
 // sitemap, robots, llms.txt, страницы политики и условий. Тексты берутся из словаря I18N в index.html.
 import zlib from "node:zlib";
-var HOME_LANGS = ["es", "en", "ru"];
-var HOME_PATH = { es: "/", en: "/en", ru: "/ru" };
-var LOCALE = { es: "es_ES", en: "en_US", ru: "ru_RU" };
+var HOME_LANGS = ["es", "en", "ru", "fr", "de", "sv"];
+var TEXT_LANGS = ["es", "en", "ru"]; // на этих языках есть юридические страницы и жалобы
+var HOME_PATH = { es: "/", en: "/en", ru: "/ru", fr: "/fr", de: "/de", sv: "/sv" };
+var LOCALE = { es: "es_ES", en: "en_US", ru: "ru_RU", fr: "fr_FR", de: "de_DE", sv: "sv_SE" };
 var siteOrigin = (req) => (process.env.PUBLIC_URL || `${req.headers["x-forwarded-proto"] || "http"}://${req.headers["x-forwarded-host"] || req.headers.host}`).replace(/\/$/, "");
 var escH = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 var i18nCache = null;
@@ -2647,7 +2661,7 @@ function sendHtml(req, res, status, body, extra = {}) {
   res.end(buf);
 }
 function money(v, l) {
-  return new Intl.NumberFormat(l === "ru" ? "ru-RU" : l === "es" ? "es-ES" : "en-GB", { style: "currency", currency: currency().toUpperCase() }).format(v);
+  return new Intl.NumberFormat(LOCALE[l]?.replace("_", "-") || "en-GB", { style: "currency", currency: currency().toUpperCase() }).format(v);
 }
 function pixels() {
   const m = db.settings.marketing || {};
@@ -2677,7 +2691,7 @@ function renderHome(req, l) {
   });
   const faq = Array.isArray(I[l]?.faq) ? I[l].faq : [];
   html = html.replace('<div id="faqList"></div>', `<div id="faqList">${faq.map(([q, a]) => `<details><summary>${escH(q)}</summary><p>${escH(a)}</p></details>`).join("")}</div>`);
-  const pre = l === "es" ? "" : "/" + l;
+  const pre = l === "es" ? "" : TEXT_LANGS.includes(l) ? "/" + l : "/en";
   html = html.replace('href="/privacy" id="lnkPriv"', `href="${pre}/privacy" id="lnkPriv"`).replace('href="/terms" id="lnkTerms"', `href="${pre}/terms" id="lnkTerms"`).replace('href="/report" id="lnkReport"', `href="${pre}/report" id="lnkReport"`);
   html = html.replace(`<option value="${l}">`, `<option value="${l}" selected>`);
   const title = tt("meta.title"), desc = tt("meta.desc");
@@ -2793,10 +2807,10 @@ function appPage(req) {
 }
 function sitemapXml(req) {
   const o = siteOrigin(req), d = new Date().toISOString().slice(0, 10);
-  const alt = (path) => HOME_LANGS.map((x) => `<xhtml:link rel="alternate" hreflang="${x}" href="${escH(o + (path === "" ? HOME_PATH[x] : (x === "es" ? "" : "/" + x) + path))}"/>`).join("") + `<xhtml:link rel="alternate" hreflang="x-default" href="${escH(o + (path || "/"))}"/>`;
+  const alt = (path, langs = HOME_LANGS) => langs.map((x) => `<xhtml:link rel="alternate" hreflang="${x}" href="${escH(o + (path === "" ? HOME_PATH[x] : (x === "es" ? "" : "/" + x) + path))}"/>`).join("") + `<xhtml:link rel="alternate" hreflang="x-default" href="${escH(o + (path || "/"))}"/>`;
   const urls = [];
   for (const x of HOME_LANGS) urls.push(`<url><loc>${escH(o + HOME_PATH[x])}</loc><lastmod>${d}</lastmod><priority>${x === "es" ? "1.0" : "0.9"}</priority>${alt("")}</url>`);
-  for (const k of ["/privacy", "/terms", "/report"]) for (const x of HOME_LANGS) urls.push(`<url><loc>${escH(o + (x === "es" ? "" : "/" + x) + k)}</loc><priority>0.3</priority>${alt(k)}</url>`);
+  for (const k of ["/privacy", "/terms", "/report"]) for (const x of TEXT_LANGS) urls.push(`<url><loc>${escH(o + (x === "es" ? "" : "/" + x) + k)}</loc><priority>0.3</priority>${alt(k, TEXT_LANGS)}</url>`);
   urls.push(`<url><loc>${escH(o + "/app")}</loc><lastmod>${d}</lastmod><priority>0.9</priority></url>`);
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join("\n")}\n</urlset>`;
 }
@@ -2811,10 +2825,10 @@ function llmsText(req) {
   const ps = (packs() || []).filter((p) => p.price);
   return [
     `# ${BRAND}`, "",
-    `> ${BRAND} is an AI dance video generator: it makes a photo dance, turning one picture into a vertical 9:16 video that looks filmed on a phone, ready for TikTok, Instagram Reels and YouTube Shorts. Copy any trending dance from a TikTok clip or pick a dance style. Available in Spanish, English and Russian.`, "",
+    `> ${BRAND} is an AI dance video generator: it makes a photo dance, turning one picture into a vertical 9:16 video that looks filmed on a phone, ready for TikTok, Instagram Reels and YouTube Shorts. Copy any trending dance from a TikTok clip or pick a dance style. Available in Spanish, English, Russian, French, German and Swedish.`, "",
     "## Key facts",
     "- Also searched as: make a photo dance, photo to dance video AI, AI dance generator, make a picture dance, viral TikTok dance AI, hacer bailar una foto con IA, оживить фото танец.",
-    `- Website: ${o}/ (Spanish), ${o}/en (English), ${o}/ru (Russian)`,
+    `- Website: ${o}/ (Spanish), ${o}/en (English), ${o}/ru (Russian), ${o}/fr (French), ${o}/de (German), ${o}/sv (Swedish)`,
     "- Input: one full-body photo (optionally 1–2 face photos for better likeness) and either a reference dance video or a dance style.",
     "- Output: vertical 9:16 video with the original trend sound.",
     "- Time: usually 3–8 minutes; the video appears in “My videos”.",
@@ -2846,12 +2860,12 @@ function langFromHeader(h) {
   for (const { base } of list) {
     if (["es", "ca", "gl", "eu"].includes(base)) return "es";
     if (["ru", "uk", "be", "kk"].includes(base)) return "ru";
-    if (base === "en") return "en";
+    if (["en", "fr", "de", "sv"].includes(base)) return base;
   }
   return list.length ? "en" : "";
 }
 function cookieLang(req) {
-  const m = /(?:^|;\s*)site_lang=(es|en|ru)\b/.exec(req.headers.cookie || "");
+  const m = /(?:^|;\s*)site_lang=(es|en|ru|fr|de|sv)\b/.exec(req.headers.cookie || "");
   return m ? m[1] : "";
 }
 // для "/" — куда перенаправить человека (или "" — оставить испанскую версию)
@@ -2907,7 +2921,7 @@ function addReport(req, b) {
   // пытаемся сразу найти видео по ссылке вида /media/sd-<id>.mp4 или по id
   const m = link.match(/sd-([a-f0-9]{16})/) || link.match(/\b([a-f0-9]{16})\b/);
   const job = m && db.jobs.find((j) => j.id === m[1]);
-  const r = { id: newId(), created: Date.now(), link, email, reason: ["consent", "minor", "sexual", "other"].includes(b.reason) ? b.reason : "other", details: String(b.details || "").trim().slice(0, 1500), lang: ["es", "en", "ru"].includes(b.lang) ? b.lang : "es", status: "new", ip, job: job?.id || "" };
+  const r = { id: newId(), created: Date.now(), link, email, reason: ["consent", "minor", "sexual", "other"].includes(b.reason) ? b.reason : "other", details: String(b.details || "").trim().slice(0, 1500), lang: HOME_LANGS.includes(b.lang) ? b.lang : "es", status: "new", ip, job: job?.id || "" };
   db.reports.unshift(r);
   if (db.reports.length > 2000) db.reports.length = 2000;
   save();
@@ -2949,7 +2963,7 @@ function serveStatic(req, res, pathname) {
     const to = autoLangRedirect(req, new URL(req.url, "http://x"), HOME_PATH);
     if (to) { res.writeHead(302, { location: to, vary: "Accept-Language, Cookie", "cache-control": "no-store" }); return res.end(); }
   }
-  if (pathname === "/" || pathname === "/en" || pathname === "/ru") return sendHtml(req, res, 200, renderHome(req, pathname === "/" ? "es" : pathname.slice(1)));
+  if (pathname === "/" || /^\/(en|ru|fr|de|sv)$/.test(pathname)) return sendHtml(req, res, 200, renderHome(req, pathname === "/" ? "es" : pathname.slice(1)));
   const rm = pathname.match(/^(?:\/(en|ru))?\/report$/);
   if (rm) return sendHtml(req, res, 200, reportPage(req, rm[1] || "es"));
   const lm = pathname.match(/^(?:\/(en|ru))?\/(privacy|terms)$/);
