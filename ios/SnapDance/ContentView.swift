@@ -195,7 +195,7 @@ struct CreateView: View {
                             if model.busyText != nil { ProgressView().tint(.black) }
                             Text(model.busyText ?? L("go")).minimumScaleFactor(0.7)
                             if model.busyText == nil, let p = model.price {
-                                Text("💎 \(p)").font(.system(size: 14, weight: .bold))
+                                Text(model.freeTrial ? L("free") : "💎 \(p)").font(.system(size: 14, weight: .bold))
                                     .padding(.horizontal, 9).padding(.vertical, 4)
                                     .background(Color.black.opacity(0.1), in: Capsule())
                             }
@@ -204,7 +204,10 @@ struct CreateView: View {
                     }
                     .buttonStyle(PrimaryButton())
                     .disabled(model.busyText != nil)
-                    if let p = model.price, p > 0 {
+                    if model.freeTrial {
+                        Text(L("trial.line", ["s": String(model.trialSeconds)]))
+                            .font(.footnote.weight(.semibold)).foregroundStyle(SDConfig.lime)
+                    } else if let p = model.price, p > 0 {
                         let secs = String(Int(min(SDConfig.maxRefSeconds, (model.ref?.seconds ?? 10).rounded(.up))))
                         Text(model.credits >= p ? L("bal.videos", ["v": videosText(model.credits / p), "s": secs]) : L("bal.none", ["s": secs, "p": String(p)]))
                             .font(.footnote.weight(.semibold)).foregroundStyle(model.credits >= p ? SDConfig.lime : SDConfig.muted)

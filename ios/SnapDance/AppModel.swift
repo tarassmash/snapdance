@@ -68,6 +68,14 @@ final class AppModel: ObservableObject {
     init() { API.shared.key = key }
 
     var price: Int? { config?.price(seconds: ref?.seconds ?? 10) }
+    /// Бесплатное пробное видео предлагаем, пока не хватает рубинов на обычное.
+    var freeTrial: Bool { config?.trial?.open == true && (key.isEmpty || credits < (price ?? .max)) }
+    var trialSeconds: Int { config?.trial?.seconds ?? 5 }
+
+    func refreshConfig() async {
+        if let c = try? await API.shared.config() { config = c }
+    }
+
     var activeJob: Job? { jobs.first { $0.id == activeJobID } }
 
     // MARK: старт
@@ -80,6 +88,7 @@ final class AppModel: ObservableObject {
             do { credits = try await API.shared.me().credits } catch let e as APIError where e.status == 401 || e.status == 400 { key = "" } catch {}
         }
         await loadJobs()
+        await refreshConfig() // с кодом баланса сервер точнее знает, доступна ли проба
     }
 
     func loadJobs() async {
@@ -145,12 +154,14 @@ final class AppModel: ObservableObject {
         guard consent else { error = L("err.consent"); return }
         guard let price else { error = L("err.net"); return }
         guard aiConsent else { showAIConsent = true; return }
-        if key.isEmpty || credits < price {
+        let trial = freeTrial
+        if !trial && (key.isEmpty || credits < price) {
             walletReason = key.isEmpty ? nil : L("buy.need", ["n": String(price), "m": String(credits)])
             showWallet = true
             return
         }
         do {
+            if key.isEmpty { key = try await API.shared.startTrial().key }
             for i in 0..<3 {
                 if let p = photos[i], p.path == nil {
                     busyText = L("busy.photo", ["n": String(i + 1)])
@@ -165,7 +176,8 @@ final class AppModel: ObservableObject {
                 if let d = up.duration { ref = Ref(url: r.url, seconds: d, thumb: r.thumb, path: up.path) }
             }
             busyText = L("busy.start")
-            let res = try await API.shared.create(photos: photos.map { $0?.path }, refPath: ref?.path ?? "", seconds: ref?.seconds ?? 10, place: place, glasses: glasses)
+            let res = try await API.shared.create(photos: photos.map { $0?.path }, refPath: ref?.path ?? "", seconds: ref?.seconds ?? 10, place: place, glasses: glasses, trial: trial)
+            if trial { await refreshConfig() }
             credits = res.credits
             jobs.insert(res.job, at: 0)
             activeJobID = res.job.id
@@ -173,6 +185,7 @@ final class AppModel: ObservableObject {
             startPolling()
         } catch let e as APIError {
             busyText = nil
+            if trial { await refreshConfig() }
             if e.status == 402 { walletReason = e.message; showWallet = true }
             else if e.status == 401 { key = ""; showWallet = true }
             else { error = e.message }

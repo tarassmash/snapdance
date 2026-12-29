@@ -10,6 +10,9 @@ struct Catalog: Decodable {
 }
 
 struct AppConfig: Decodable {
+    /// Бесплатное пробное видео: сервер говорит, доступно ли оно этому пользователю сегодня.
+    struct Trial: Decodable { let seconds: Int; let open: Bool }
+    let trial: Trial?
     let brand: String
     let contact: String?
     let catalog: Catalog
@@ -85,7 +88,7 @@ final class API {
         r.httpMethod = method
         r.setValue(key, forHTTPHeaderField: "x-key")
         r.setValue(serverLang, forHTTPHeaderField: "x-lang")
-        r.setValue("SnapDanceApp/2.1 iOS", forHTTPHeaderField: "x-client")
+        r.setValue("SnapDanceApp/2.2 iOS", forHTTPHeaderField: "x-client")
         if let body { r.httpBody = body; r.setValue(contentType, forHTTPHeaderField: "content-type") }
         return r
     }
@@ -117,16 +120,19 @@ final class API {
         return try await send(r, as: Upload.self)
     }
 
-    func create(photos: [String?], refPath: String, seconds: Double, place: String, glasses: String) async throws -> CreateResponse {
+    func create(photos: [String?], refPath: String, seconds: Double, place: String, glasses: String, trial: Bool) async throws -> CreateResponse {
         let ps: [Any] = photos.map { p -> Any in p.map { $0 as Any } ?? NSNull() }
         let faceIdx = photos.count > 1 && photos[1] != nil ? 1 : (photos.count > 2 && photos[2] != nil ? 2 : 0)
         return try await json("/api/jobs", [
             "mode": "trend", "photos": ps, "faceIdx": faceIdx, "consent": true, "adult": true, "ref": refPath, "keepSound": true,
             "model": SDConfig.model, "style": "hands", "dur": min(seconds, SDConfig.maxRefSeconds), "extra": "",
             "frame": SDConfig.frame, "faceLock": false, "enhance": false, "phone": "oldiphone", "cam": "tripod", "place": place, "glasses": glasses,
-            "author": "", "lang": serverLang,
+            "author": "", "lang": serverLang, "trial": trial,
         ], as: CreateResponse.self)
     }
+
+    /// Код баланса для первого бесплатного видео.
+    func startTrial() async throws -> MeResponse { try await json("/api/trial", [:], as: MeResponse.self) }
 
     func delete(job id: String) async throws {
         struct OK: Decodable { let ok: Bool }

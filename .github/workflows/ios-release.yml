@@ -126,6 +126,7 @@ jobs:
         if: steps.what.outputs.action == 'submit' || steps.what.outputs.action == 'all'
         run: |
           B=""; [ "${{ steps.what.outputs.action }}" = "all" ] && B="$BUILD_NUMBER"
+          [ -z "$B" ] && B=$(python3 -c "import json;print(json.load(open('ios/release/run.json')).get('build',''))")
           python3 ios/release/asc.py submit --build "$B" $([ "${{ steps.what.outputs.send }}" = "true" ] && echo --send)
       - name: Status
         if: always()

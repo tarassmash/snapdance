@@ -450,6 +450,8 @@ def cmd_submit(build_no, send=True):
         call("PATCH", f"/v1/appStoreVersions/{v['id']}", {"data": {"type": "appStoreVersions", "id": v["id"], "attributes": {"copyright": META["copyright"], "releaseType": "AFTER_APPROVAL"}}})
     except ASCError as e:
         warn(e)
+    if META["version"] != "1.0":
+        setup_app_info(app)  # название и подзаголовок новой версии (цены и покупки не трогаем)
     version_locs(v)
 
     b = wait_build(app, build_no)
