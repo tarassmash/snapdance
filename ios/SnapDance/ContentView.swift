@@ -293,11 +293,35 @@ struct JobView: View {
     @EnvironmentObject var model: AppModel
     let job: Job
 
+    private var index: Int { model.jobs.firstIndex { $0.id == job.id } ?? 0 }
+
+    /// Листает историю: -1 — более новое видео, +1 — более старое.
+    private func step(_ d: Int) {
+        let i = index + d
+        guard model.jobs.indices.contains(i) else { return }
+        withAnimation { model.activeJobID = model.jobs[i].id }
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
+                HStack {
+                    if model.jobs.count > 1 {
+                        Button { step(-1) } label: { Image(systemName: "chevron.left").frame(width: 40, height: 36) }
+                            .disabled(index == 0)
+                        Text("\(index + 1) / \(model.jobs.count)").font(.subheadline.weight(.semibold)).monospacedDigit()
+                        Button { step(1) } label: { Image(systemName: "chevron.right").frame(width: 40, height: 36) }
+                            .disabled(index >= model.jobs.count - 1)
+                    }
+                    Spacer()
+                    Button { model.activeJobID = nil } label: {
+                        Label(L("close"), systemImage: "xmark").font(.subheadline.weight(.bold))
+                            .padding(.horizontal, 14).padding(.vertical, 8)
+                            .background(SDConfig.panel2, in: Capsule())
+                    }
+                }
                 if job.status == "done", let url = job.resultURL {
-                    ResultView(job: job, url: url)
+                    ResultView(job: job, url: url).id(job.id)
                 } else if job.status == "failed" {
                     VStack(spacing: 12) {
                         Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 44)).foregroundStyle(.orange)
@@ -319,6 +343,11 @@ struct JobView: View {
             }
             .padding(16)
         }
+        // свайп влево/вправо — следующее или предыдущее видео
+        .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { g in
+            let x = g.translation.width, y = g.translation.height
+            if abs(x) > 60 && abs(x) > abs(y) * 1.5 { step(x < 0 ? 1 : -1) }
+        })
     }
 }
 
