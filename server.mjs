@@ -1139,12 +1139,12 @@ async function moderate(key, photos, refPath, refDuration, extra, lang) {
     for (const t of tmp) fs2.rmSync(fileOf(t), { force: true });
   }
 }
-// Первое видео на сайте бесплатно: 5 секунд, Wan. Одно на код и на IP, всего не больше TRIAL_MAX штук на весь сайт.
+// Первое видео на сайте бесплатно: 5 секунд, Wan. Одно на код и на IP, не больше TRIAL_DAILY штук за 24 часа на весь сайт.
 db.trials ||= [];
 var TRIAL_SEC = 5;
-var TRIAL_MAX = 5;
+var TRIAL_DAILY = 5;
 var trialIp = (req) => crypto.createHash("sha256").update("sd-trial|" + (String(req.headers["x-real-ip"] || "").trim() || String(req.headers["x-forwarded-for"] || "").split(",").pop().trim() || req.socket?.remoteAddress || "")).digest("hex").slice(0, 24);
-var trialOpen = (ip, key) => !db.trials.some((t) => t.ip === ip || key && t.key === key) && db.trials.length < TRIAL_MAX;
+var trialOpen = (ip, key) => !db.trials.some((t) => t.ip === ip || key && t.key === key) && db.trials.filter((t) => t.at > Date.now() - 864e5).length < TRIAL_DAILY;
 // попытки (ключи и запуски с проверкой фото) тоже ограничены: проверка стоит денег
 var trialTries = new Map();
 function trialTry(ip) {
