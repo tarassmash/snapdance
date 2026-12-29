@@ -1139,7 +1139,7 @@ async function moderate(key, photos, refPath, refDuration, extra, lang) {
     for (const t of tmp) fs2.rmSync(fileOf(t), { force: true });
   }
 }
-// Первое видео на сайте бесплатно: 5 секунд, Kling. Одно на код и на IP, с общим дневным лимитом расходов.
+// Первое видео на сайте бесплатно: 5 секунд, Wan. Одно на код и на IP, с общим дневным лимитом расходов.
 db.trials ||= [];
 var TRIAL_SEC = 5;
 var trialDaily = () => Math.max(0, parseInt(process.env.FREE_TRIAL_DAILY ?? "30", 10) || 0);
@@ -1169,7 +1169,7 @@ async function create(key, b) {
   trialTry(trial.ip);
   db.trials.push(trial); // занимаем место сразу, чтобы два запроса не получили две пробы
   try {
-    return await createJob(key, { ...b, model: "mc26" }, trial);
+    return await createJob(key, { ...b, model: "happywan" }, trial);
   } catch (e) {
     if (!trial.job) db.trials.splice(db.trials.indexOf(trial), 1);
     throw e;
