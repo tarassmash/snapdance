@@ -2951,7 +2951,11 @@ async function voiceToText(req, b) {
       await new Promise((ok) => setTimeout(ok, 800));
       const c = await check2(r.job);
       if (c.state === "failed") throw new Error(c.error);
-      if (c.state === "done") return { text: String(c.data?.text || "").trim().slice(0, 200) };
+      if (c.state === "done") {
+        const text = String(c.data?.text || "").trim();
+        // на тишине распознавалка «слышит» короткие английские фразы — это не пожелание
+        return { text: /^(you|thank you|thanks for watching|bye)?[.!\s]*$/i.test(text) ? "" : text.slice(0, 200) };
+      }
     }
     throw new Error("timeout");
   } catch (e) {

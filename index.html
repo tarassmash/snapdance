@@ -224,6 +224,18 @@ details.glbox > .glrow { margin-top: 8px; }
 details.glbox .picked { font-style: normal; font-size: 18px; }
 #refDrop { border: 2px solid var(--lime); box-shadow: 0 0 0 4px rgba(198,255,61,.14), 0 0 22px rgba(198,255,61,.18); background: rgba(198,255,61,.06); }
 a.findlink { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; padding: 14px 16px; border: 2px solid var(--lime); border-radius: 999px; background: var(--lime); color: #10120a; font-weight: 700; font-size: 15px; text-align: center; text-decoration: none; }
+/* новогоднее настроение: гирлянда и редкий снег только сверху; включается с 1 декабря по 14 января */
+#ny { display: none; }
+html.ny #ny { display: block; position: absolute; left: 0; right: 0; top: 0; height: 190px; pointer-events: none; overflow: hidden; z-index: 30; }
+#ny .wire { display: flex; justify-content: space-between; padding: 0 6px; border-top: 1px solid rgba(255,255,255,.18); }
+#ny .wire i { width: 7px; height: 10px; margin-top: 1px; border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%; background: #ff4d6d; box-shadow: 0 0 8px 2px currentColor; color: rgba(255,77,109,.55); animation: nyb 2.4s ease-in-out infinite; }
+#ny .wire i:nth-child(4n+2) { background: #ffd166; color: rgba(255,209,102,.55); animation-delay: .6s; }
+#ny .wire i:nth-child(4n+3) { background: #c6ff3d; color: rgba(198,255,61,.55); animation-delay: 1.2s; }
+#ny .wire i:nth-child(4n) { background: #5ec8ff; color: rgba(94,200,255,.55); animation-delay: 1.8s; }
+#ny b { position: absolute; top: -14px; color: #fff; font-weight: 400; opacity: 0; animation: nys linear infinite; }
+@keyframes nyb { 50% { opacity: .35; } }
+@keyframes nys { 0% { transform: translateY(0) rotate(0); opacity: 0; } 15% { opacity: .7; } 100% { transform: translateY(200px) rotate(200deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #ny .wire i { animation: none; } #ny b { display: none; } }
 .glbox { display: grid; gap: 8px; margin-bottom: 4px; }
 .glrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .glchip { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 10px 4px; border: 1px solid var(--line); border-radius: 12px; background: none; color: inherit; font: 600 11.5px/1.25 var(--f); cursor: pointer; overflow-wrap: anywhere; }
@@ -433,6 +445,8 @@ img, video, iframe { max-width: 100% !important; height: auto; }
 </style>
 </head>
 <body>
+<div id="ny" aria-hidden="true"><div class="wire"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><b style="left:4%;font-size:11px;animation-duration:9s;animation-delay:0s">❄</b><b style="left:14%;font-size:8px;animation-duration:12s;animation-delay:3s">❄</b><b style="left:27%;font-size:13px;animation-duration:10s;animation-delay:6s">❄</b><b style="left:39%;font-size:9px;animation-duration:13s;animation-delay:1s">❄</b><b style="left:52%;font-size:7px;animation-duration:11s;animation-delay:4s">❄</b><b style="left:63%;font-size:12px;animation-duration:9s;animation-delay:7s">❄</b><b style="left:74%;font-size:8px;animation-duration:12s;animation-delay:2s">❄</b><b style="left:85%;font-size:11px;animation-duration:10s;animation-delay:5s">❄</b><b style="left:94%;font-size:9px;animation-duration:13s;animation-delay:8s">❄</b></div>
+<script>{ const d = new Date(), m = d.getMonth(); if (m === 11 || (m === 0 && d.getDate() <= 14)) document.documentElement.classList.add("ny"); }</script>
 <div class="wrap">
   <header class="top">
     <div class="logo"><i>♪</i><span id="brand">SnapDance</span></div>
