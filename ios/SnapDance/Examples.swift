@@ -18,6 +18,14 @@ struct ExamplesSection: View {
     let examples: [Example]
     @State private var soundOn: String?
 
+    // в записи превью для App Store берём только первые пять примеров
+    private var shown: [Example] {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-sdTour") { return Array(examples.prefix(5)) }
+        #endif
+        return examples
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             (Text(L("ex.h2a")) + Text(L("ex.before.w")).italic().foregroundColor(SDConfig.lime) + Text(L("ex.and")) + Text(L("ex.after.w")).italic().foregroundColor(SDConfig.lime))
@@ -26,7 +34,7 @@ struct ExamplesSection: View {
             ScrollViewReader { row in
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(alignment: .top, spacing: 12) {
-                        ForEach(Array(examples.enumerated()), id: \.element.id) { i, ex in
+                        ForEach(Array(shown.enumerated()), id: \.element.id) { i, ex in
                             ExampleCard(example: ex, index: i, soundOn: $soundOn)
                                 .frame(width: 220)
                         }
@@ -38,10 +46,10 @@ struct ExamplesSection: View {
                     // запись превью для App Store: лента «до/после» листается сама
                     guard ProcessInfo.processInfo.arguments.contains("-sdTour"), !examples.isEmpty else { return }
                     try? await Task.sleep(nanoseconds: 16_000_000_000)
-                    for ex in examples.dropFirst() {
+                    for ex in shown.dropFirst() {
                         if Task.isCancelled { return }
                         withAnimation(.easeInOut(duration: 0.8)) { row.scrollTo(ex.id, anchor: .leading) }
-                        try? await Task.sleep(nanoseconds: 3_500_000_000)
+                        try? await Task.sleep(nanoseconds: 4_200_000_000)
                     }
                     #endif
                 }
