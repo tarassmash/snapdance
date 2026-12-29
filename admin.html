@@ -178,6 +178,10 @@ label.f { display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); font-
         <label class="f">Какая делает видео<select id="motionSel"></select></label>
         <button class="btn" id="motionSave" style="margin-top:12px">Переключить</button>
         <div class="msg" id="motionMsg"></div>
+        <label class="f" style="margin-top:16px">Приложение iOS с версии 1.1: модель<select id="appModelSel"><option value="happywan">Happy Wan</option><option value="mc3p">Kling 3 Pro</option></select></label>
+        <label class="f">Бесплатных пробных видео в сутки (сайт и приложение; 0 — выключить)<input id="trialDaily" type="number" min="0" max="1000" step="1"></label>
+        <button class="btn" id="appSave" style="margin-top:12px">Сохранить</button>
+        <div class="msg" id="appMsg"></div>
         <p class="muted" style="font-size:12px;margin-bottom:0">На сайте клиент сам выбирает Kling или Wan (цена = себестоимость × 4), здесь задаётся, что выбрано по умолчанию. Цена в рубинах пересчитывается сама. Уже заказанные видео доделываются на старой. Новую модель сначала проверь одним своим видео. Приложение iPhone старой версии при выборе Wan остаётся на Kling 2.6, пока не выйдет обновление с новым согласием.</p>
       </div>
       <div class="cols">
@@ -434,6 +438,7 @@ label.f { display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); font-
   }
   function showEcon(R) {
     PR = R; const e = R.econ;
+    $("appModelSel").value = R.appModel; $("trialDaily").value = R.trialDaily;
     $("motionSel").innerHTML = R.models.trend.map(m => `<option value="${m.id}" ${m.id === R.motion ? "selected" : ""}>${esc(m.name)} · ${esc(m.vendor)} · $${m.usd}/с · 15 с ≈ 💎${Math.ceil(15 * m.perSec)}</option>`).join("");
     $("eMarkup").value = e.markup; $("eFail").value = e.failReserve; $("eFeePct").value = e.feePct; $("eFeeFix").value = e.feeFixed; $("eVat").value = e.vat; $("eFx").value = e.fxRate; $("eLock").value = e.lockUsd; $("eEnh").value = e.enhanceUsd;
     const row = (m, extra) => `<div class="pr"><span>${esc(m.name)}</span><input type="number" step="0.001" min="0" data-usd="${m.id}" value="${m.usd}"><span class="muted" style="font-size:12px">${extra}</span></div>`;
@@ -444,6 +449,7 @@ label.f { display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); font-
     $("econSum").textContent = `Рубин продаётся минимум по ${m2(R.rubyPrice)}, вам после комиссий остаётся ≈ $${R.rubyValueUsd}. 1 $ себестоимости = 💎${R.rubiesPerUsd}.`;
     $("examples").innerHTML = R.examples.map(x => `<tr><td>${esc(x.label)}</td><td>💎${x.rubies}</td><td>${m2(x.client)}</td><td>$${x.net}</td><td>$${x.cost}</td><td><b class="${x.x >= e.markup ? "ok" : "bad"}">×${x.x}</b></td></tr>`).join("");
   }
+  $("appSave").onclick = async () => { try { showEcon(await api("/api/admin/app", { appModel: $("appModelSel").value, trialDaily: $("trialDaily").value })); say("appMsg", "Сохранено.", "ok"); } catch (e) { say("appMsg", e.message, "err"); } };
   $("motionSave").onclick = async () => { try { showEcon(await api("/api/admin/motion", { id: $("motionSel").value })); say("motionMsg", "Переключено: новые видео идут на выбранную нейросеть.", "ok"); } catch (e) { say("motionMsg", e.message, "err"); } };
   $("prSave").onclick = async () => {
     const usd = {}; document.querySelectorAll("#usdList [data-usd]").forEach(i => usd[i.dataset.usd] = i.value);

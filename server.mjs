@@ -445,6 +445,10 @@ var TREND_MODELS = [
 ];
 // Приложение iOS до версии 2.1 спрашивает согласие только на Kling (Kuaishou), поэтому другим компаниям его файлы не отправляем.
 var oldApp = (req) => { const m = /SnapDanceApp\/(\d+(?:\.\d+)?)/.exec(String(req?.headers?.["x-client"] || "")); return !!m && parseFloat(m[1]) < 2.1; };
+// С версии 2.2 у приложения своя модель (db.settings.appModel): согласие в нём называет и Kuaishou, и Alibaba.
+var newApp = (req) => { const m = /SnapDanceApp\/(\d+(?:\.\d+)?)/.exec(String(req?.headers?.["x-client"] || "")); return !!m && parseFloat(m[1]) >= 2.2; };
+var APP_MODELS = ["happywan", "mc3p"];
+var appMotion = (old, newer) => newer ? TREND_MODELS.find((x) => x.id === (APP_MODELS.includes(db.settings.appModel) ? db.settings.appModel : "happywan")) : motionModel(old);
 function motionModel(old) {
   const m = TREND_MODELS.find((x) => x.id === db.settings.motionModel) || TREND_MODELS[0];
   return old && m.vendor !== "Kuaishou" ? TREND_MODELS[0] : m;
@@ -651,6 +655,8 @@ function econReport() {
     rubyPrice: +rubyPrice.toFixed(4),
     rubiesPerUsd: +R.k.toFixed(2),
     motion: motionModel(false).id,
+    trialDaily: trialDaily(),
+    appModel: appMotion(false, true).id,
     models: {
       trend: TREND_MODELS.map((m) => ({ vendor: m.vendor, id: m.id, name: m.name, usd: usdOf(m), def: m.usd, perSec: R.trend[m.id] })),
       style: STYLE_MODELS.map((m) => ({ id: m.id, name: m.name, usd: usdOf(m), def: m.usd, perSec: R.style[m.id] })),
@@ -666,11 +672,11 @@ function econReport() {
     ]
   };
 }
-function publicCatalog(old, app) {
+function publicCatalog(old, app, newer) {
   const R = app ? rates() : { ...rates(), ...siteRates() };
   return {
     defaultModel: app ? "mc26" : siteDefault(),
-    trendModels: app ? [{ id: "mc26", tier: 1, name: "AI", perSec: R.trend[motionModel(old).id] }] : SITE_MODELS.map((m) => ({ id: m.id, tier: 1, name: m.name, perSec: R.trend[m.id] })),
+    trendModels: app ? [{ id: "mc26", tier: 1, name: "AI", perSec: R.trend[appMotion(old, newer).id] }] : SITE_MODELS.map((m) => ({ id: m.id, tier: 1, name: m.name, perSec: R.trend[m.id] })),
     styleModels: STYLE_MODELS.map((m) => ({ id: m.id, tier: m.tier, name: m.name, note: m.note, durs: m.durs, audio: m.audio, perSec: R.style[m.id] })),
     frameModels: FRAME_MODELS.map((m) => ({ id: m.id, name: m.name, price: R.frame[m.id] })),
     faceLockPerSec: R.lock,
@@ -1025,7 +1031,7 @@ function options(b) {
   if (mode === "trend" && b.site) {
     o.site = true;
     o.model = SITE_MODELS.some((m) => m.id === b.model) ? b.model : siteDefault();
-  } else if (mode === "trend") o.model = motionModel(!!b.oldApp).id;
+  } else if (mode === "trend") o.model = appMotion(!!b.oldApp, !!b.newApp).id;
   else {
     const m = STYLE_MODELS.find((x) => x.id === b.model) || STYLE_MODELS[2];
     o.model = m.id;
@@ -1138,15 +1144,19 @@ async function moderate(key, photos, refPath, refDuration, extra, lang) {
 }
 // Первое видео на сайте бесплатно: 5 секунд, Wan. Одно на код и на IP, не больше TRIAL_DAILY штук за 24 часа на весь сайт.
 db.trials ||= [];
+setTimeout(() => {
+  const r = rates(), sec15 = (id) => r.frame.nbpro + Math.ceil(15 * r.trend[id]);
+  console.log("[app-econ]", JSON.stringify({ packs: iosPacks(), rubies15: { old: sec15(motionModel(true).id), happywan: sec15("happywan"), mc3p: sec15("mc3p") }, costUsd15: { happywan: usdCost({ mode: "trend", model: "happywan", frame: "nbpro", seconds: 15 }), mc3p: usdCost({ mode: "trend", model: "mc3p", frame: "nbpro", seconds: 15 }) }, trialDaily: trialDaily() }));
+}, 3e3);
 if (!db.settings.kling3pro) {
   db.settings.kling3pro = true;
   db.settings.motionModel = "mc3p";
   save();
 }
 var TRIAL_SEC = 5;
-var TRIAL_DAILY = 5;
+var trialDaily = () => Number.isInteger(db.settings.trialDaily) ? db.settings.trialDaily : 5; // меняется в админке
 var trialIp = (req) => crypto.createHash("sha256").update("sd-trial|" + (String(req.headers["x-real-ip"] || "").trim() || String(req.headers["x-forwarded-for"] || "").split(",").pop().trim() || req.socket?.remoteAddress || "")).digest("hex").slice(0, 24);
-var trialOpen = (ip, key) => !db.trials.some((t) => t.ip === ip || key && t.key === key) && db.trials.filter((t) => t.at > Date.now() - 864e5).length < TRIAL_DAILY;
+var trialOpen = (ip, key) => !db.trials.some((t) => t.ip === ip || key && t.key === key) && db.trials.filter((t) => t.at > Date.now() - 864e5).length < trialDaily();
 // попытки (ключи и запуски с проверкой фото) тоже ограничены: проверка стоит денег
 var trialTries = new Map();
 function trialTry(ip) {
@@ -1165,13 +1175,13 @@ async function cutRef(key, u) {
   return rec;
 }
 async function create(key, b) {
-  const trial = b.trial === true && b.site ? { ip: b.trialIp, key, at: Date.now() } : null;
+  const trial = b.trial === true && (b.site || b.newApp) ? { ip: b.trialIp, key, at: Date.now() } : null;
   if (!trial) return createJob(key, b, null);
   if (!trialOpen(trial.ip, key)) throw new UserError("The free video has already been used. Buy rubies to make more.", 402);
   trialTry(trial.ip);
   db.trials.push(trial); // занимаем место сразу, чтобы два запроса не получили две пробы
   try {
-    return await createJob(key, { ...b, model: "mc3p" }, trial);
+    return await createJob(key, b.site ? { ...b, model: "mc3p" } : b, trial); // в приложении модель выбирает appMotion
   } catch (e) {
     if (!trial.job) db.trials.splice(db.trials.indexOf(trial), 1);
     throw e;
@@ -2386,8 +2396,8 @@ var routes = {
     currency: currency(),
     stripe: stripeEnabled(),
     packs: packs(),
-    catalog: publicCatalog(oldApp(req), isApp(req)),
-    trial: { seconds: TRIAL_SEC, open: !isApp(req) && trialOpen(trialIp(req), db.keys[normKey(req.headers["x-key"])] ? normKey(req.headers["x-key"]) : "") },
+    catalog: publicCatalog(oldApp(req), isApp(req), newApp(req)),
+    trial: { seconds: TRIAL_SEC, open: (!isApp(req) || newApp(req)) && trialOpen(trialIp(req), db.keys[normKey(req.headers["x-key"])] ? normKey(req.headers["x-key"]) : "") },
     styles: STYLES.map(({ id, icon, name, hint }) => ({ id, icon, name, hint })),
     examples: published(),
     tiktokDirect: ttEnabled()
@@ -2404,7 +2414,7 @@ var routes = {
   "POST /api/trial": async (req, res) => {
     origin(req);
     const ip = trialIp(req);
-    if (isApp(req) || !trialOpen(ip, "")) throw new UserError("The free video has already been used. Buy rubies to make more.", 402);
+    if (isApp(req) && !newApp(req) || !trialOpen(ip, "")) throw new UserError("The free video has already been used. Buy rubies to make more.", 402);
     trialTry(ip);
     const key = newKey();
     db.keys[key] = { credits: 0, spent: 0, email: "", created: Date.now(), source: "trial", note: "" };
@@ -2420,7 +2430,7 @@ var routes = {
   "POST /api/jobs": async (req, res) => {
     const k = clientKey(req);
     origin(req);
-    const j = await create(k, { ...await body(req), oldApp: oldApp(req), site: !isApp(req), trialIp: trialIp(req) });
+    const j = await create(k, { ...await body(req), oldApp: oldApp(req), newApp: newApp(req), site: !isApp(req), trialIp: trialIp(req) });
     json(res, { job: summary(j), credits: db.keys[k].credits });
   },
   "GET /api/jobs": async (req, res) => {
@@ -2667,6 +2677,15 @@ var routes = {
     const id = String((await body(req)).id || "");
     if (!TREND_MODELS.some((m) => m.id === id)) throw new UserError("Нет такой нейросети.");
     db.settings.motionModel = id;
+    save();
+    json(res, econReport());
+  },
+  "POST /api/admin/app": async (req, res) => {
+    isAdmin(req);
+    const b = await body(req);
+    const n = Number(b.trialDaily);
+    if (b.trialDaily !== void 0 && b.trialDaily !== "" && Number.isInteger(n) && n >= 0 && n <= 1e3) db.settings.trialDaily = n;
+    if (APP_MODELS.includes(b.appModel)) db.settings.appModel = b.appModel;
     save();
     json(res, econReport());
   },
