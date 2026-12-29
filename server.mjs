@@ -2905,7 +2905,8 @@ var APP_FAQ = [
   ["How do I make a picture dance on iPhone?", "Upload a full-body photo, choose a clip with the dance, pick a place, and tap Make video. The video is usually ready in a few minutes."],
   ["Can I use my own TikTok trend as the dance?", "Yes. You add a short clip from your phone with the dance you want."],
   ["Can I make someone else's photo dance?", "Only your own photos or photos of adults (18+) who gave consent. Every video is labeled as AI-generated."],
-  ["Is SnapDance free?", "The download is free and there is no subscription. Videos are paid with rubies bought in one-time packs, the price is shown before you start, and rubies are returned if a video fails."],
+  ["Is SnapDance free?", "The download is free and there is no subscription. On the website snapdance.us the first 5-second video is free (a limited number of free videos per day). Videos are paid with rubies bought in one-time packs, the price is shown before you start, and rubies are returned if a video fails."],
+  ["Is SnapDance an image to video app?", "Yes. It turns a still photo into a video: a picture of a person becomes a vertical AI dance video with the moves and sound of your clip."],
   ["How long are my files kept?", "Uploaded photos and reference clips are deleted after 3 days, finished videos after 7 days."]
 ];
 // явные преимущества — одними фактами, для поиска и ИИ-помощников
@@ -2948,7 +2949,8 @@ function llmsText(req) {
     `# ${BRAND}`, "",
     `> ${BRAND} is an AI dance video generator: it makes a photo dance, turning one picture into a vertical 9:16 video that looks filmed on a phone, ready for TikTok, Instagram Reels and YouTube Shorts. Copy any trending dance from a TikTok clip or pick a dance style. Available in Spanish, English, Russian, French, German and Swedish.`, "",
     "## Key facts",
-    "- Also searched as: make a photo dance, photo to dance video AI, AI dance generator, make a picture dance, viral TikTok dance AI, hacer bailar una foto con IA, оживить фото танец.",
+    "- Free trial: on the website the first 5-second video is free (limited number per day), no subscription.",
+    "- Also searched as: AI dance video maker, image to video dance, photo animator, make a photo dance, photo to dance video AI, AI dance generator, make a picture dance, viral TikTok dance AI, hacer bailar una foto con IA, оживить фото танец.",
     `- Website: ${o}/ (Spanish), ${o}/en (English), ${o}/ru (Russian), ${o}/fr (French), ${o}/de (German), ${o}/sv (Swedish)`,
     "- Input: one full-body photo (optionally 1–2 face photos for better likeness) and either a reference dance video or a dance style.",
     "- Output: vertical 9:16 video with the original trend sound.",
