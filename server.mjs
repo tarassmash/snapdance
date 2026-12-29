@@ -770,21 +770,18 @@ function fitFilter(w, h) {
   if (Math.abs(ar / (9 / 16) - 1) <= 0.15) return `scale=${W}:${H}:force_original_aspect_ratio=increase:flags=lanczos,crop=${W}:${H},setsar=1`;
   return `split[bg0][fg0];[bg0]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},boxblur=28:2,eq=brightness=-0.07:saturation=0.9[bg];[fg0]scale=${W}:${H}:force_original_aspect_ratio=decrease:flags=lanczos[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1`;
 }
-// водяной знак на каждом видео; WATERMARK_TEXT="" в Variables — отключить
-var WATERMARK = (process.env.WATERMARK_TEXT ?? "snapdance.us").trim();
+// на каждом видео только маленькая серая пометка ИИ в углу (без адреса сайта)
 var WM_FONT = [process.env.WATERMARK_FONT, "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"].find((f) => f && fs3.existsSync(f)) || "";
 function watermarkFilter() {
-  if (!WATERMARK) return "";
   const esc = (s) => s.replace(/\\/g, "\\\\").replace(/'/g, "\u2019").replace(/:/g, "\\:").replace(/%/g, "\\%");
-  // слева, на 3/4 высоты: не перекрывается кнопками и подписью TikTok/Reels
-  // вторая строка — пометка о создании ИИ (требование EU AI Act и правил TikTok/Meta); AI_LABEL="" — убрать
+  // пометка о создании ИИ (EU AI Act, правила TikTok/Meta): левый верхний угол, ниже строки поиска TikTok; AI_LABEL="" — убрать
   const f = WM_FONT ? `fontfile='${esc(WM_FONT)}':` : "";
   const label = (process.env.AI_LABEL ?? "AI-generated").trim();
-  return `drawtext=${f}text='${esc(WATERMARK)}':fontsize=h/34:fontcolor=white@0.75:shadowcolor=black@0.55:shadowx=2:shadowy=2:x=w*0.05:y=h*0.74` + (label ? `,drawtext=${f}text='${esc(label)}':fontsize=h/56:fontcolor=white@0.7:shadowcolor=black@0.55:shadowx=2:shadowy=2:x=w*0.05:y=h*0.74+h/30` : "");
+  return label ? `drawtext=${f}text='${esc(label)}':fontsize=h/68:fontcolor=0xD0D0D0@0.6:shadowcolor=black@0.35:shadowx=1:shadowy=1:x=w*0.03:y=h*0.11` : "";
 }
 async function watermarkOnly(src, out) {
   const wm = watermarkFilter();
-  if (!wm) throw new Error("водяной знак отключён");
+  if (!wm) return fs3.copyFileSync(src, out), out;
   await exec(FFMPEG, ["-y", "-hide_banner", "-loglevel", "error", "-i", src, "-vf", `${wm},format=yuv420p`, "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-c:a", "copy", "-movflags", "+faststart", out]);
   if (!fs3.existsSync(out) || fs3.statSync(out).size < 1e4) throw new Error("ffmpeg: пустой результат");
   return out;
@@ -2830,7 +2827,7 @@ var LEGAL = {
       ["Rubíes", "Los rubíes se usan para crear vídeos y no caducan. Si una generación falla, los rubíes vuelven automáticamente a tu saldo. Los rubíes no usados no se reembolsan, salvo cuando lo exija la ley."],
       ["Resultado", "Los vídeos se crean con IA y pueden variar. Puedes usarlos en tus redes sociales; eres responsable de cómo los publicas."],
       ["Servicio", "El servicio se ofrece tal cual. Podemos cambiar precios y funciones; los rubíes ya comprados se mantienen."],
-      ["Etiqueta IA y eliminación", "Cada vídeo lleva la marca snapdance.us y la etiqueta \u00abAI-generated\u00bb; no las quites al publicar. Para denunciar un vídeo hecho sin consentimiento u otro contenido ilegal, usa el formulario en /report: normalmente lo eliminamos en 24\u201348 horas."]
+      ["Etiqueta IA y eliminación", "Cada vídeo lleva una pequeña etiqueta \u00abAI-generated\u00bb; no la quites al publicar. Para denunciar un vídeo hecho sin consentimiento u otro contenido ilegal, usa el formulario en /report: normalmente lo eliminamos en 24\u201348 horas."]
     ]]
   },
   en: {
@@ -2850,7 +2847,7 @@ var LEGAL = {
       ["Rubies", "Rubies are used to create videos and never expire. If a generation fails, rubies return to your balance automatically. Unused rubies are not refunded unless required by law."],
       ["Results", "Videos are made with AI and may vary. You may use them on your social media; you are responsible for how you publish them."],
       ["Service", "The service is provided as is. We may change prices and features; rubies you already bought are kept."],
-      ["AI label and removal", "Every video carries the snapdance.us mark and an \u201cAI-generated\u201d label; do not remove them when publishing. To report a video made without consent or other unlawful content, use the form at /en/report \u2014 we usually remove it within 24\u201348 hours."]
+      ["AI label and removal", "Every video carries a small \u201cAI-generated\u201d label; do not remove it when publishing. To report a video made without consent or other unlawful content, use the form at /en/report \u2014 we usually remove it within 24\u201348 hours."]
     ]]
   },
   ru: {
@@ -2870,7 +2867,7 @@ var LEGAL = {
       ["Рубины", "Рубины тратятся на создание видео и не сгорают. Если генерация не удалась, рубины автоматически возвращаются. Неиспользованные рубины не возвращаются, если иное не требует закон."],
       ["Результат", "Видео создаются ИИ и могут отличаться. Их можно публиковать в соцсетях; вы отвечаете за то, как их публикуете."],
       ["Сервис", "Сервис предоставляется «как есть». Мы можем менять цены и функции; купленные рубины сохраняются."],
-      ["Пометка ИИ и удаление", "На каждом видео есть знак snapdance.us и пометка «AI-generated»; не удаляйте их при публикации. Чтобы пожаловаться на видео без согласия или другой незаконный контент, используйте форму /ru/report — обычно мы удаляем его в течение 24–48 часов."]
+      ["Пометка ИИ и удаление", "На каждом видео есть маленькая пометка «AI-generated»; не удаляйте её при публикации. Чтобы пожаловаться на видео без согласия или другой незаконный контент, используйте форму /ru/report — обычно мы удаляем его в течение 24–48 часов."]
     ]]
   }
 };
