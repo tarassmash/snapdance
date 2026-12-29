@@ -222,6 +222,8 @@ details.glbox > summary::after { content: "▾"; margin-left: auto; opacity: .7;
 details.glbox[open] > summary::after { content: "▴"; }
 details.glbox > .glrow { margin-top: 8px; }
 details.glbox .picked { font-style: normal; font-size: 18px; }
+#refDrop { border: 2px solid var(--lime); box-shadow: 0 0 0 4px rgba(198,255,61,.14), 0 0 22px rgba(198,255,61,.18); background: rgba(198,255,61,.06); }
+a.findlink { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; padding: 14px 16px; border: 2px solid var(--lime); border-radius: 999px; background: var(--lime); color: #10120a; font-weight: 700; font-size: 15px; text-align: center; text-decoration: none; }
 .glbox { display: grid; gap: 8px; margin-bottom: 4px; }
 .glrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .glchip { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 10px 4px; border: 1px solid var(--line); border-radius: 12px; background: none; color: inherit; font: 600 11.5px/1.25 var(--f); cursor: pointer; overflow-wrap: anywhere; }
@@ -878,6 +880,12 @@ Object.assign(I18N.de, {"adv.8t": "Sag, was du willst", "adv.8p": "Tippe oder sp
 I18N.de.faq.push(["Was unterscheidet SnapDance von anderen Apps, die Fotos tanzen lassen?", "Du bist nicht an Vorlagen gebunden: Du lädst einen beliebigen Tanzclip hoch, etwa einen TikTok-Trend, und tanzt ihn in wenigen Minuten nach, ohne auf App-Updates zu warten. Kein Abo: Du zahlst pro Video mit Rubinen. Du wählst den Ort, kannst eine Brille tragen, um nicht erkannt zu werden, und auf der Website deine Wünsche tippen oder sprechen."]);
 Object.assign(I18N.sv, {"adv.8t": "Be om det du vill", "adv.8p": "Skriv eller säg vad som ska ändras och välj plats, även den från dansklippet."});
 I18N.sv.faq.push(["Hur skiljer sig SnapDance från andra appar som får foton att dansa?", "Du är inte låst till mallar: ladda upp vilket dansklipp som helst, till exempel en TikTok-trend, och gör efter på några minuter utan att vänta på uppdateringar. Ingen prenumeration: du betalar per video med rubiner. Du väljer plats, kan ha glasögon så att du inte känns igen och på webbplatsen skriva eller säga dina önskemål."]);
+Object.assign(I18N.es, {"wish.wait": "⏳ Reconociendo…", "wish.denied": "Permite el micrófono en el navegador o escribe tu deseo.", "wish.empty": "No se oyó nada. Acércate al micrófono y repite.", "wish.fail": "No se pudo reconocer. Repite o escríbelo."});
+Object.assign(I18N.en, {"wish.wait": "⏳ Recognising…", "wish.denied": "Allow the microphone in your browser, or type your wish.", "wish.empty": "Nothing was heard. Speak closer and try again.", "wish.fail": "Could not recognise it. Try again or type it."});
+Object.assign(I18N.ru, {"wish.wait": "⏳ Распознаю…", "wish.denied": "Разрешите микрофон в браузере или напишите текстом.", "wish.empty": "Ничего не слышно. Говорите ближе и повторите.", "wish.fail": "Не удалось распознать. Повторите или напишите."});
+Object.assign(I18N.fr, {"wish.wait": "⏳ Reconnaissance…", "wish.denied": "Autorisez le micro dans le navigateur ou écrivez votre souhait.", "wish.empty": "Rien entendu. Parlez plus près et réessayez.", "wish.fail": "Reconnaissance impossible. Réessayez ou écrivez."});
+Object.assign(I18N.de, {"wish.wait": "⏳ Wird erkannt…", "wish.denied": "Erlaube das Mikrofon im Browser oder tippe deinen Wunsch.", "wish.empty": "Nichts gehört. Sprich näher und versuch es nochmal.", "wish.fail": "Nicht erkannt. Nochmal versuchen oder tippen."});
+Object.assign(I18N.sv, {"wish.wait": "⏳ Tolkar…", "wish.denied": "Tillåt mikrofonen i webbläsaren eller skriv ditt önskemål.", "wish.empty": "Inget hördes. Prata närmare och försök igen.", "wish.fail": "Kunde inte tolka. Försök igen eller skriv."});
   // Постоянные настройки; модель, длительность, кадр и 1080p подбираются под бюджет клиента
   const FIXED = { phone: "oldiphone", cam: "tripod", place: "photo" };
   // оценка качества: модель важнее всего, потом Full HD 60, потом кадр Pro
@@ -943,27 +951,43 @@ const NUM_LOC = { es: "es-ES", en: "en-GB", ru: "ru-RU", fr: "fr-FR", de: "de-DE
     if (capJob) makeCaption(capJob);
     if (!$("busy").hidden) track();
   }
-  // голосовой ввод пожеланий: распознаёт сам браузер; где его нет — кнопки нет
+  // голосовой ввод пожеланий: пишем звук и распознаём на сервере — одинаково во всех браузерах, язык определяется сам
   (() => {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition, btn = $("wishMic");
-    if (!SR) return;
+    const btn = $("wishMic");
+    if (!window.MediaRecorder || !navigator.mediaDevices?.getUserMedia) return;
     btn.hidden = false;
-    let rec = null;
-    btn.onclick = () => {
+    let rec = null, busy = false, stopT = 0;
+    const label = k => { btn.dataset.t = k; btn.textContent = t(k); };
+    btn.onclick = async () => {
+      if (busy) return;
       if (rec) { rec.stop(); return; }
-      const before = $("wish").value.trim();
-      rec = new SR();
-      rec.lang = { es: "es-ES", en: "en-US", ru: "ru-RU", fr: "fr-FR", de: "de-DE", sv: "sv-SE" }[L] || navigator.language;
-      rec.interimResults = true;
-      rec.onresult = ev => { $("wish").value = [before, [...ev.results].map(r => r[0].transcript).join("")].filter(Boolean).join(" ").slice(0, 200); };
-      rec.onend = () => { rec = null; btn.textContent = t("wish.mic"); };
-      rec.onerror = () => {};
-      btn.textContent = t("wish.stop");
-      try { rec.start(); } catch { rec.onend(); }
+      busy = true;
+      let stream;
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+      catch { busy = false; toast(t("wish.denied"), 6000); return; }
+      const chunks = [];
+      try { rec = new MediaRecorder(stream, { audioBitsPerSecond: 32000 }); }
+      catch { busy = false; stream.getTracks().forEach(x => x.stop()); toast(t("wish.fail"), 5000); return; }
+      rec.ondataavailable = ev => { if (ev.data.size) chunks.push(ev.data); };
+      rec.onstop = async () => {
+        clearTimeout(stopT);
+        stream.getTracks().forEach(x => x.stop());
+        const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
+        rec = null; busy = true; label("wish.wait");
+        try {
+          const audio = await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = no; f.readAsDataURL(blob); });
+          const d = await api("/api/voice", { audio });
+          if (d.text) $("wish").value = [$("wish").value.trim(), d.text].filter(Boolean).join(" ").slice(0, 200);
+          else toast(t("wish.empty"), 5000);
+        } catch { toast(t("wish.fail"), 5000); }
+        busy = false; label("wish.mic");
+      };
+      rec.start();
+      busy = false;
+      label("wish.stop");
+      stopT = setTimeout(() => { if (rec) rec.stop(); }, 30000);
     };
   })();
-  const showPicked = row => { const i = $(row).querySelector(".glchip.on i"); $(row).closest("details").querySelector(".picked").textContent = i ? i.textContent : ""; };
-  for (const row of ["plRow", "glRow"]) { $(row).addEventListener("click", () => showPicked(row)); showPicked(row); }
   $("plRow").onclick = e => { const b = e.target.closest("[data-pl]"); if (!b) return; $("placeSel").value = b.dataset.pl; $("plRow").querySelectorAll("[data-pl]").forEach(o => { o.classList.toggle("on", o === b); o.setAttribute("aria-pressed", o === b); }); };
   $("glRow").onclick = e => { const b = e.target.closest("[data-gl]"); if (!b) return; $("glasses").value = b.dataset.gl; $("glRow").querySelectorAll("[data-gl]").forEach(o => { o.classList.toggle("on", o === b); o.setAttribute("aria-pressed", o === b); }); };
   $("lang").onchange = () => { const l = $("lang").value; store.set("sd-lang", l); try { document.cookie = `site_lang=${l}; path=/; max-age=31536000; samesite=lax`; } catch {} location.href = LANG_PATH[l] + location.search.replace(/[?&]lang=\w+/, "") + location.hash; };

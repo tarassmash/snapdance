@@ -2332,6 +2332,10 @@ var routes = {
     examples: published(),
     tiktokDirect: ttEnabled()
   }),
+  "POST /api/voice": async (req, res) => {
+    origin(req);
+    json(res, await voiceToText(req, await body(req, 2e6)));
+  },
   "GET /api/me": async (req, res) => {
     const k = clientKey(req);
     json(res, { key: k, credits: db.keys[k].credits });
@@ -2924,6 +2928,38 @@ function reportPage(req, l) {
   return `<!doctype html><html lang="${l}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escH(T.title)} — ${escH(BRAND)}</title><link rel="canonical" href="${escH(o + pre + "/report")}"><meta name="theme-color" content="#0c0b10"><style>body{margin:0;background:#0c0b10;color:#f2f0f7;font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:640px;margin:0 auto;padding:28px 18px 60px}a{color:#c6ff3d}h1{font-size:26px;line-height:1.2;margin:18px 0 8px}p{color:#c9c5d6;margin:0 0 14px}form{display:grid;gap:14px;margin-top:10px}label{display:grid;gap:6px;font-weight:600;font-size:14px}input,select,textarea{font:inherit;color:inherit;background:#16141d;border:1px solid #2c2838;border-radius:12px;padding:11px 12px}button{font:700 16px system-ui,sans-serif;background:#c6ff3d;color:#10120a;border:0;border-radius:999px;padding:14px;cursor:pointer}#msg{font-weight:600}.ok{color:#5fe3a1}.err{color:#ff6b6b}.small{font-size:13.5px;color:#a29cb3}</style></head><body><main>${fromApp(req) ? "" : `<a href="${HOME_PATH[l]}">${escH(T.back)}</a>`}<h1>${escH(T.title)}</h1><p>${escH(T.intro)}</p><p class="small">${escH(T.owner)}</p>
 <form id="f"><label>${escH(T.link)}<input name="link" required maxlength="500"></label><label>${escH(T.email)}<input name="email" type="email" required maxlength="120"></label><label>${escH(T.reason)}<select name="reason">${Object.entries(T.reasons).map(([k, v]) => `<option value="${k}">${escH(v)}</option>`).join("")}</select></label><label>${escH(T.details)}<textarea name="details" rows="4" maxlength="1500"></textarea></label><button>${escH(T.send)}</button><p id="msg" role="status"></p></form>
 <script>document.getElementById("f").onsubmit=async e=>{e.preventDefault();const f=e.target,m=document.getElementById("msg"),b=f.querySelector("button");b.disabled=true;try{const r=await fetch("/api/report",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...Object.fromEntries(new FormData(f)),lang:${JSON.stringify(l)}})});if(!r.ok)throw 0;f.reset();m.className="ok";m.textContent=${JSON.stringify(T.ok)};}catch{m.className="err";m.textContent=${JSON.stringify(T.err)};b.disabled=false;}};</script></main></body></html>`;
+}
+// голосовые пожелания: короткая запись → текст. Язык определяется сам. Лимиты — чтобы не тратили чужой баланс.
+var voiceHits = new Map();
+async function voiceToText(req, b) {
+  const who = reportIp(req), now = Date.now();
+  const mine = (voiceHits.get(who) || []).filter((t) => now - t < 36e5);
+  const all = (voiceHits.get("*") || []).filter((t) => now - t < 864e5);
+  if (mine.length >= 20 || all.length >= 500) throw new UserError2("Too many voice requests. Type your wish instead.", 429);
+  const m = /^data:(?:audio|video)\/([\w.-]+)[^,]*;base64,(.+)$/s.exec(String(b.audio || ""));
+  if (!m) throw new UserError2("No audio.", 400);
+  voiceHits.set(who, [...mine, now]);
+  voiceHits.set("*", [...all, now]);
+  const id = "voice-" + crypto.randomBytes(12).toString("hex");
+  const src = path4.join(MEDIA_DIR, id + ".src"), mp3 = path4.join(MEDIA_DIR, id + ".mp3");
+  try {
+    fs6.writeFileSync(src, Buffer.from(m[2], "base64"));
+    await exec(FFMPEG, ["-y", "-hide_banner", "-loglevel", "error", "-i", src, "-t", "30", "-vn", "-ac", "1", "-ar", "16000", "-b:a", "48k", mp3], 6e4);
+    const r = await submit2("fal-ai/wizper", { audio_url: ref(`/media/${id}.mp3`), task: "transcribe", language: null });
+    if (!r.ok) throw new Error(r.error.admin);
+    for (let i = 0; i < 40; i++) {
+      await new Promise((ok) => setTimeout(ok, 800));
+      const c = await check2(r.job);
+      if (c.state === "failed") throw new Error(c.error);
+      if (c.state === "done") return { text: String(c.data?.text || "").trim().slice(0, 200) };
+    }
+    throw new Error("timeout");
+  } catch (e) {
+    console.error("voice:", e.message);
+    throw new UserError2("Voice recognition is unavailable right now. Type your wish instead.", 503);
+  } finally {
+    for (const f of [src, mp3]) fs2.rmSync(f, { force: true });
+  }
 }
 var reportIp = (req) => crypto.createHash("sha256").update("sd-report|" + (String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.socket?.remoteAddress || "")).digest("hex").slice(0, 20);
 function addReport(req, b) {
