@@ -40,6 +40,8 @@ img, video { display: block; max-width: 100%; }
 .hero-txt { position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: min(560px, 52%); padding: clamp(18px, 4vw, 44px); display: flex; flex-direction: column; justify-content: center; }
 .hero-txt p { color: #d9d4e6 !important; }
 .hero-txt .btn { align-self: flex-start; }
+.hero-txt .store-btn { align-self: flex-start; margin-top: 14px; display: inline-block; }
+.hero-txt .store-btn img { height: 48px; width: auto; }
 @media (max-width: 760px) {
   .hero::after { display: none; }
   .hero-img { aspect-ratio: 4 / 3; object-position: 58% 30%; }
@@ -421,6 +423,7 @@ img, video, iframe { max-width: 100% !important; height: auto; }
       <h1 data-th="hero.h1">Una foto — <em>un baile de tendencia</em><br>como grabado con el móvil</h1>
       <p data-t="hero2.p">Sube una foto, elige un baile y pulsa un botón. En unos minutos tienes un vídeo vertical listo para TikTok.</p>
       <a class="btn" href="#start" data-t="hero.cta">💃 Crear mi baile</a>
+      <a class="store-btn" href="https://apps.apple.com/app/id6837738468"><img src="https://tools.applemediaservices.com/api/badges/download-on-the-app-store/black/es-es" data-ta="src:hero.badge;alt:hero.store" alt="Descárgalo en el App Store" height="48"></a>
     </div>
   </section>
 
@@ -530,7 +533,7 @@ img, video, iframe { max-width: 100% !important; height: auto; }
       "hero.alt": "Chica bailando en casa frente a un móvil en un trípode mientras sus amigos aplauden",
       "hero.h1": "Una foto — <em>un baile de tendencia</em><br>como grabado con el móvil",
       "hero.p": "Sube una foto de cuerpo entero. Repite cualquier baile viral a partir de un vídeo de muestra, y recibe un vídeo vertical 9:16 listo para TikTok, Reels y Shorts.",
-      "hero.cta": "💃 Crear mi baile",
+      "hero.cta": "💃 Crear mi baile", "hero.store": "Descárgalo en el App Store", "hero.badge": "https://tools.applemediaservices.com/api/badges/download-on-the-app-store/black/es-es",
       "ex.h2": "Ejemplos: <em>antes</em> y <em>después</em>", "ex.hint": "Era una foto — ahora es un vídeo. Toca el vídeo para activar el sonido.", "ex.before": "ANTES", "ex.after": "DESPUÉS", "ex.beforeAlt": "Foto antes",
       "q.title": "Nivel de calidad", "q.eco": "💰 Económico", "q.ecoS": "para probar una idea rápido", "q.bal": "⚖️ Equilibrado", "q.balS": "perfecto para tu feed", "q.top": "👑 TOP", "q.topS": "mejores modelos, cara 🔒, 1080p · 60 fps",
       "q.ecoH": "Económico: modelos rápidos, face-lock activado. Ideal para probar un baile.",
@@ -596,7 +599,7 @@ img, video, iframe { max-width: 100% !important; height: auto; }
       "hero.alt": "A woman dancing at home in front of a phone on a tripod while friends clap",
       "hero.h1": "One photo — <em>a trending dance</em><br>that looks shot on a phone",
       "hero.p": "Upload a full-body photo. Repeat any viral dance from a sample clip, and get a vertical 9:16 video ready for TikTok, Reels and Shorts.",
-      "hero.cta": "💃 Make my dance",
+      "hero.cta": "💃 Make my dance", "hero.store": "Download on the App Store", "hero.badge": "https://tools.applemediaservices.com/api/badges/download-on-the-app-store/black/en-us",
       "ex.h2": "Examples: <em>before</em> and <em>after</em>", "ex.hint": "One photo became a video. Tap a video to turn the sound on.", "ex.before": "BEFORE", "ex.after": "AFTER", "ex.beforeAlt": "Photo before",
       "q.title": "Quality level", "q.eco": "💰 Budget", "q.ecoS": "to test an idea quickly", "q.bal": "⚖️ Balanced", "q.balS": "great for your feed", "q.top": "👑 TOP", "q.topS": "best models, face 🔒, 1080p · 60 fps",
       "q.ecoH": "Budget: fast models, face-lock on. Good for trying out a dance.",
@@ -662,7 +665,7 @@ img, video, iframe { max-width: 100% !important; height: auto; }
       "hero.alt": "Девушка танцует дома перед телефоном на штативе, друзья хлопают",
       "hero.h1": "Одно фото — <em>танец под тренд</em><br>как снятый на телефон",
       "hero.p": "Загрузите фото в полный рост. Повторите любой трендовый танец по ролику-образцу — получите вертикальное видео 9:16, готовое для TikTok, Reels и Shorts.",
-      "hero.cta": "💃 Сделать свой танец",
+      "hero.cta": "💃 Сделать свой танец", "hero.store": "Загрузите в App Store", "hero.badge": "https://tools.applemediaservices.com/api/badges/download-on-the-app-store/black/ru-ru",
       "ex.h2": "Примеры: <em>до</em> и <em>после</em>", "ex.hint": "Было одно фото — стало видео. Нажмите на видео, чтобы включить звук.", "ex.before": "ДО", "ex.after": "ПОСЛЕ", "ex.beforeAlt": "Фото до",
       "q.title": "Уровень качества", "q.eco": "💰 Эконом", "q.ecoS": "быстро проверить идею", "q.bal": "⚖️ Баланс", "q.balS": "хорошо для ленты", "q.top": "👑 ТОП", "q.topS": "лучшие модели, лицо 🔒, 1080p · 60 кадров",
       "q.ecoH": "Эконом: быстрые модели, face-lock включён. Хорошо, чтобы проверить танец.",
