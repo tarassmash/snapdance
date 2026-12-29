@@ -1,0 +1,35 @@
+name: iOS app preview (record)
+# Записывает экран приложения в симуляторе (раздел «До и после») в ветку store-preview. В App Store Connect ничего не отправляет.
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/ios-preview.yml", "ios/release/preview.json"]
+permissions:
+  contents: write
+jobs:
+  record:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Record in simulator
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/SnapDance.xcodeproj -scheme SnapDance -configuration Debug -sdk iphonesimulator -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|BUILD (SUCCEEDED|FAILED)"
+          APP=build/dd/Build/Products/Debug-iphonesimulator/SnapDance.app
+          DEV=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9] Plus \(|iPhone 1[5-9] Pro Max \(|iPhone 17 Air \(" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl status_bar "$DEV" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+          xcrun simctl install "$DEV" "$APP"
+          # первый запуск прогревает кэш и даёт системным баннерам уйти
+          xcrun simctl launch "$DEV" us.snapdance.app -AppleLanguages "(en)" -sdExamples; sleep 45
+          xcrun simctl terminate "$DEV" us.snapdance.app
+          mkdir -p /tmp/st/preview
+          xcrun simctl launch "$DEV" us.snapdance.app -AppleLanguages "(en)" -sdExamples -sdTour; sleep 9
+          xcrun simctl io "$DEV" recordVideo --codec h264 --force /tmp/st/preview/en.mov &
+          REC=$!; sleep 34; kill -INT $REC; wait $REC || true
+          ls -la /tmp/st/preview
+          cd /tmp/st && git init -q -b store-preview && git add . \
+            && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "app preview recording" \
+            && git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" store-preview

@@ -23,14 +23,28 @@ struct ExamplesSection: View {
             (Text(L("ex.h2a")) + Text(L("ex.before.w")).italic().foregroundColor(SDConfig.lime) + Text(L("ex.and")) + Text(L("ex.after.w")).italic().foregroundColor(SDConfig.lime))
                 .font(.system(size: 20, weight: .heavy)).lineLimit(2).minimumScaleFactor(0.7)
             Text(L("ex.hint")).font(.footnote).foregroundStyle(SDConfig.muted).fixedSize(horizontal: false, vertical: true)
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: 12) {
-                    ForEach(Array(examples.enumerated()), id: \.element.id) { i, ex in
-                        ExampleCard(example: ex, index: i, soundOn: $soundOn)
-                            .frame(width: 220)
+            ScrollViewReader { row in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: 12) {
+                        ForEach(Array(examples.enumerated()), id: \.element.id) { i, ex in
+                            ExampleCard(example: ex, index: i, soundOn: $soundOn)
+                                .frame(width: 220)
+                        }
                     }
+                    .padding(.bottom, 6)
                 }
-                .padding(.bottom, 6)
+                .task(id: examples.count) {
+                    #if DEBUG
+                    // запись превью для App Store: лента «до/после» листается сама
+                    guard ProcessInfo.processInfo.arguments.contains("-sdTour"), !examples.isEmpty else { return }
+                    try? await Task.sleep(nanoseconds: 16_000_000_000)
+                    for ex in examples.dropFirst() {
+                        if Task.isCancelled { return }
+                        withAnimation(.easeInOut(duration: 0.8)) { row.scrollTo(ex.id, anchor: .leading) }
+                        try? await Task.sleep(nanoseconds: 3_500_000_000)
+                    }
+                    #endif
+                }
             }
         }
     }
