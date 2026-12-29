@@ -2664,6 +2664,7 @@ function renderHome(req, l) {
   const ld = [
     { "@context": "https://schema.org", "@type": "Organization", "@id": o + "/#org", name: BRAND, url: o + "/", ...CONTACT ? { email: CONTACT } : {} },
     { "@context": "https://schema.org", "@type": "WebApplication", name: BRAND, url: o + self, description: desc, inLanguage: l, applicationCategory: "MultimediaApplication", operatingSystem: "Web, iOS, Android", publisher: { "@id": o + "/#org" }, ...ps.length ? { offers: { "@type": "AggregateOffer", priceCurrency: currency().toUpperCase(), lowPrice: Math.min(...ps.map((p) => p.price)), highPrice: Math.max(...ps.map((p) => p.price)), offerCount: ps.length } } : {} },
+    appLd(o),
     ...faq.length ? [{ "@context": "https://schema.org", "@type": "FAQPage", inLanguage: l, mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) }] : []
   ];
   const head = [
@@ -2749,12 +2750,33 @@ function legalPage(req, l, kind) {
   const contact = CONTACT ? `<p class="c">${{ es: "Contacto", en: "Contact", ru: "Контакт" }[l]}: <a href="mailto:${escH(CONTACT)}">${escH(CONTACT)}</a></p>` : "";
   return `<!doctype html><html lang="${l}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escH(h)} — ${escH(BRAND)}</title><link rel="canonical" href="${escH(o + pre + "/" + kind)}">${HOME_LANGS.map((x) => `<link rel="alternate" hreflang="${x}" href="${escH(o + (x === "es" ? "" : "/" + x) + "/" + kind)}">`).join("")}<meta name="theme-color" content="#0c0b10"><style>body{margin:0;background:#0c0b10;color:#f2f0f7;font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:720px;margin:0 auto;padding:28px 18px 60px}a{color:#c6ff3d}h1{font-size:28px;line-height:1.2;margin:18px 0}h2{font-size:17px;margin:22px 0 4px}p{margin:0;color:#c9c5d6}.c{margin-top:28px}</style></head><body><main>${fromApp(req) ? "" : `<a href="${HOME_PATH[l]}">${back}</a>`}<h1>${escH(h)}</h1>${items.map(([t, p]) => `<h2>${escH(t)}</h2><p>${escH(p)}</p>`).join("")}${contact}</main></body></html>`;
 }
+// ---- страница приложения для iPhone (/app): факты для поиска и ИИ-помощников ----
+var APP_STORE_URL = "https://apps.apple.com/us/app/id6837738468";
+var APP_NAME = "SnapDance AI: Photo to Dance";
+var APP_FAQ = [
+  ["What is SnapDance AI?", "SnapDance AI: Photo to Dance is an iPhone app that turns one full-body photo into a vertical AI dance video. You choose a dance clip and the person in the photo performs that dance with the clip's original sound."],
+  ["How do I make a photo dance on iPhone?", "Upload a full-body photo, choose a clip with the dance, pick a place, and tap Make video. The video is usually ready in 3 to 8 minutes."],
+  ["Can I use my own TikTok trend as the dance?", "Yes. You add a clip from your phone with the dance you want. The first 15 seconds are used."],
+  ["Is it a subscription?", "No. You buy rubies in one-time packs: 480 for $8, 960 for $16 or 1440 for $24 (US prices). A video up to 15 seconds costs about 158 rubies, and the price is shown before you start. If a video fails, the rubies are returned."],
+  ["Which AI model does it use?", "Motion is generated with Kling 2.6."],
+  ["Whose photos can I use?", "Only your own photos or photos of adults (18+) who gave consent. Every video is labeled as AI-generated."],
+  ["How long are my files kept?", "Uploaded photos and reference clips are deleted after 3 days, finished videos after 7 days."]
+];
+function appLd(o) {
+  return { "@context": "https://schema.org", "@type": "MobileApplication", name: APP_NAME, url: o + "/app", downloadUrl: APP_STORE_URL, installUrl: APP_STORE_URL, sameAs: APP_STORE_URL, operatingSystem: "iOS 16.0 or later", applicationCategory: "MultimediaApplication", description: APP_FAQ[0][1], offers: { "@type": "Offer", price: "0", priceCurrency: "USD", description: "Free download with in-app purchases" } };
+}
+function appPage(req) {
+  const o = siteOrigin(req), title = APP_NAME + " — make a photo dance on iPhone", desc = "iPhone app that turns one photo into a vertical AI dance video for TikTok, Reels and Shorts. Copy a trending dance clip. No subscription.";
+  const ld = [appLd(o), { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: APP_FAQ.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) }];
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escH(title)}</title><meta name="description" content="${escH(desc)}"><link rel="canonical" href="${escH(o)}/app"><meta property="og:type" content="website"><meta property="og:title" content="${escH(title)}"><meta property="og:description" content="${escH(desc)}"><meta property="og:url" content="${escH(o)}/app"><meta name="theme-color" content="#0c0b10">${ld.map((x) => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, "\\u003c")}</script>`).join("")}<style>body{margin:0;background:#0c0b10;color:#f4f1fa;font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:720px;margin:0 auto;padding:28px 18px 60px}a{color:#c6ff3d}h1{font-size:30px;line-height:1.2;margin:18px 0}h2{font-size:19px;margin:28px 0 6px}h3{font-size:16px;margin:18px 0 4px}p,li{color:#c9c5d6}p{margin:0}.btn{display:inline-block;margin-top:18px;background:#c6ff3d;color:#10120a;font-weight:700;text-decoration:none;border-radius:999px;padding:13px 22px}</style>${pixels()}</head><body><main><a href="/en">SnapDance</a><h1>${escH(APP_NAME)}</h1><p>${escH(APP_FAQ[0][1])}</p><a class="btn" href="${APP_STORE_URL}">Download on the App Store</a><h2>How it works</h2><ol><li>Upload a full-body photo (a face close-up can be added for a better likeness).</li><li>Choose a clip with the dance.</li><li>Pick a place: street, room, dance studio, beach, home party, night club, rooftop at sunset and more.</li><li>Add sunglasses if you like.</li><li>Tap Make video and save or share the vertical result.</li></ol><h2>Questions and answers</h2>${APP_FAQ.map(([q, a]) => `<h3>${escH(q)}</h3><p>${escH(a)}</p>`).join("")}<p style="margin-top:28px"><a href="/en/privacy">Privacy</a> · <a href="/en/terms">Terms</a></p></main></body></html>`;
+}
 function sitemapXml(req) {
   const o = siteOrigin(req), d = new Date().toISOString().slice(0, 10);
   const alt = (path) => HOME_LANGS.map((x) => `<xhtml:link rel="alternate" hreflang="${x}" href="${escH(o + (path === "" ? HOME_PATH[x] : (x === "es" ? "" : "/" + x) + path))}"/>`).join("") + `<xhtml:link rel="alternate" hreflang="x-default" href="${escH(o + (path || "/"))}"/>`;
   const urls = [];
   for (const x of HOME_LANGS) urls.push(`<url><loc>${escH(o + HOME_PATH[x])}</loc><lastmod>${d}</lastmod><priority>${x === "es" ? "1.0" : "0.9"}</priority>${alt("")}</url>`);
   for (const k of ["/privacy", "/terms", "/report"]) for (const x of HOME_LANGS) urls.push(`<url><loc>${escH(o + (x === "es" ? "" : "/" + x) + k)}</loc><priority>0.3</priority>${alt(k)}</url>`);
+  urls.push(`<url><loc>${escH(o + "/app")}</loc><lastmod>${d}</lastmod><priority>0.9</priority></url>`);
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join("\n")}\n</urlset>`;
 }
 function robotsTxt(req) {
@@ -2778,6 +2800,11 @@ function llmsText(req) {
     "- Privacy: uploaded photos and reference videos are deleted after 3 days; finished videos after 7 days.",
     "- Rules: 18+ only, and only with the consent of the person in the photo.", "",
     ...ps.length ? ["## Packs", ...ps.map((p) => `- ${p.name?.en || p.id}: ${p.credits} rubies for ${money(p.price, "en")}`), ""] : [],
+    "## iPhone app",
+    `- ${APP_NAME}: ${APP_STORE_URL}`,
+    `- About the app: ${o}/app`,
+    ...APP_FAQ.map(([q, a]) => `- ${q} ${a}`),
+    "- The payment details above (Stripe) apply to the website; in the iPhone app purchases go through Apple.", "",
     "## FAQ",
     ...(I.en?.faq || []).flatMap(([q, a]) => [`### ${q}`, a, ""]),
     "## Links",
@@ -2914,6 +2941,7 @@ function serveStatic(req, res, pathname) {
     res.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
     return res.end("tiktok-developers-site-verification=" + tv[1]);
   }
+  if (pathname === "/app") return sendHtml(req, res, 200, appPage(req));
   if (pathname === "/llms.txt") { res.writeHead(200, { "content-type": "text/markdown; charset=utf-8" }); return res.end(llmsText(req)); }
   res.writeHead(302, { location: "/" });
   res.end();
