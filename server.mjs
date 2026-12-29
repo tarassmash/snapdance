@@ -697,6 +697,39 @@ async function probe2(src) {
   const v = (j.streams || []).find((s) => s.codec_type === "video") || {};
   return { duration: Number(j.format?.duration) || 0, width: v.width || 0, height: v.height || 0, audio: (j.streams || []).some((s) => s.codec_type === "audio") };
 }
+// Заставка TikTok в конце сохранённого ролика: ровный тёмный экран с бирюзово-красным логотипом.
+// Возвращает секунду, с которой она начинается, или 0, если её нет.
+async function tiktokOutroStart(src, duration) {
+  const FPS = 5, W = 90, H = 160, SIZE = W * H * 3, TAIL = Math.min(duration, 7);
+  const raw = src + ".tail.raw";
+  try {
+    await exec(FFMPEG, ["-y", "-hide_banner", "-loglevel", "error", "-ss", String(duration - TAIL), "-i", src, "-an", "-vf", `fps=${FPS},scale=${W}:${H}`, "-f", "rawvideo", "-pix_fmt", "rgb24", raw], 6e4);
+    const buf = fs3.readFileSync(raw);
+    const n = Math.floor(buf.length / SIZE);
+    let run = 0, logo = 0;
+    for (let f = n - 1; f >= 0; f--) {
+      const px = buf.subarray(f * SIZE, (f + 1) * SIZE);
+      const hist = [0, 1, 2].map(() => new Array(256).fill(0));
+      for (let i = 0; i < SIZE; i++) hist[i % 3][px[i]]++;
+      const med = hist.map((h) => { let sum = 0, v = 0; while (sum + h[v] < W * H / 2) sum += h[v++]; return v; });
+      let flat = 0, cyan = 0, red = 0;
+      for (let i = 0; i < SIZE; i += 3) {
+        const r = px[i], g = px[i + 1], b = px[i + 2];
+        if (Math.abs(r - med[0]) <= 10 && Math.abs(g - med[1]) <= 10 && Math.abs(b - med[2]) <= 10) flat++;
+        if (r < 130 && g > 140 && b > 140) cyan++;
+        if (r > 140 && g < 90 && b < 140) red++;
+      }
+      if (Math.max(...med) > 45 || flat < W * H * 0.75) break;
+      run++;
+      if (cyan >= 3 && red >= 3) logo++;
+    }
+    // нужен логотип хотя бы в нескольких кадрах; тёмное всё окно — это сам ролик, не заставка
+    if (logo < 3 || run >= n) return 0;
+    return Math.max(0, duration - run / FPS - 0.1);
+  } finally {
+    fs3.rmSync(raw, { force: true });
+  }
+}
 var OUT = { w: 1080, h: 1920 };
 var LOOKS = {
   cheap: { pre: "scale=480:-2:flags=bilinear,gblur=sigma=0.5,eq=contrast=1.1:saturation=0.9:brightness='0.02+0.025*sin(t*0.9)':eval=frame,colorbalance=rs=0.04:gs=0.03:bs=-0.04,noise=alls=16:allf=t+u", post: "" },
@@ -894,6 +927,21 @@ async function upload(req, key, kind) {
     if (!info || !info.duration) {
       removeMedia(id + ".");
       throw new UserError("\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0440\u043E\u043B\u0438\u043A. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 MP4 \u0441 \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u0430.");
+    }
+    // заставку TikTok отрезаем до расчёта длины: за неё не платят и она не попадает в видео
+    {
+      const src = fileOf(r.path), tmp = src.replace(/(\.[^.]+)$/, ".noout$1");
+      try {
+        const end = await tiktokOutroStart(src, info.duration);
+        if (end >= 2) {
+          await exec(FFMPEG, ["-y", "-hide_banner", "-loglevel", "error", "-i", src, "-t", String(end), "-map", "0:v:0", "-map", "0:a?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", tmp]);
+          fs4.renameSync(tmp, src);
+          info.duration = (await probe2(src)).duration || end;
+        }
+      } catch (e) {
+        try { fs4.unlinkSync(tmp); } catch {}
+        console.warn("TikTok outro: " + e.message);
+      }
     }
     // \u0434\u043B\u0438\u043D\u043D\u0435\u0435 MAX_REF_SEC \u2014 \u0441\u0430\u043C\u0438 \u043E\u0431\u0440\u0435\u0437\u0430\u0435\u043C \u0434\u043E \u043F\u0435\u0440\u0432\u044B\u0445 MAX_REF_SEC \u0441\u0435\u043A\u0443\u043D\u0434
     if (info.duration > MAX_REF_SEC + 0.3) {
