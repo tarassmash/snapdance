@@ -249,7 +249,7 @@ def setup_iaps(app, terr):
         locs = {l["attributes"]["locale"]: l for l in call("GET", f"/v2/inAppPurchases/{iid}/inAppPurchaseLocalizations")["data"]}
         drop_locales(locs, "inAppPurchaseLocalizations")
         for loc, m in META["locales"].items():
-            attrs = {"name": m["iapName"].format(n=p["rubies"]), "description": m["iapDesc"].format(n=p["rubies"], v=videos)[:55]}
+            attrs = {"name": m["iapName"].format(n=p["rubies"]), "description": m["iapDesc"][str(p["rubies"])]}
             try:
                 if loc in locs:
                     call("PATCH", f"/v1/inAppPurchaseLocalizations/{locs[loc]['id']}", {"data": {"type": "inAppPurchaseLocalizations", "id": locs[loc]["id"], "attributes": attrs}})
@@ -512,6 +512,29 @@ def _after_review(app, v, send):
     print("  ✅ Отправлено на проверку App Review")
 
 
+def cmd_iaptext():
+    """Меняет только тексты описаний пакетов рубинов. Цены не трогает, на ревью не отправляет."""
+    app = the_app()
+    have = iaps(app)
+    bid = os.environ.get("IOS_BUNDLE_ID") or META["bundleId"]
+    for p in META["iap"]:
+        iap = have[f"{bid}.rubies.{p['pack']}"]
+        step(f"Описания {p['pack']}")
+        for l in call("GET", f"/v2/inAppPurchases/{iap['id']}/inAppPurchaseLocalizations")["data"]:
+            loc = l["attributes"]["locale"]
+            if loc not in META["locales"]:
+                continue
+            d = META["locales"][loc]["iapDesc"][str(p["rubies"])]
+            try:
+                call("PATCH", f"/v1/inAppPurchaseLocalizations/{l['id']}", {"data": {"type": "inAppPurchaseLocalizations", "id": l["id"], "attributes": {"description": d}}})
+                print(f"  {loc}: ок — {d}")
+            except ASCError as e:
+                warn(f"{loc}: {e}")
+        for l in call("GET", f"/v2/inAppPurchases/{iap['id']}/inAppPurchaseLocalizations")["data"]:
+            a = l["attributes"]
+            print(f"  сейчас {a['locale']}: {a.get('description')} [{a.get('state')}]")
+
+
 def cmd_certs():
     """Только показывает сертификаты команды (ничего не удаляет)."""
     step("Сертификаты")
@@ -533,7 +556,7 @@ def cmd_status():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["setup", "screenshots", "submit", "status", "certs", "beta"])
+    ap.add_argument("cmd", choices=["setup", "screenshots", "submit", "status", "certs", "beta", "iaptext"])
     ap.add_argument("dir", nargs="?")
     ap.add_argument("--build")
     ap.add_argument("--send", action="store_true")
@@ -551,6 +574,8 @@ def main():
             cmd_screenshots(Path(a.dir or "shots"))
         elif a.cmd == "beta":
             cmd_beta(a.build)
+        elif a.cmd == "iaptext":
+            cmd_iaptext()
         elif a.cmd == "certs":
             cmd_certs()
         elif a.cmd == "submit":
