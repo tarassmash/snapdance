@@ -450,10 +450,10 @@ function motionModel(old) {
   return old && m.vendor !== "Kuaishou" ? TREND_MODELS[0] : m;
 }
 // Сайт: клиент сам выбирает нейросеть, цена = себестоимость × 4. Приложение iPhone этого не касается.
-var SITE_MODELS = [{ id: "mc26", name: "Kling 2.6" }, { id: "happywan", name: "Wan" }];
+var SITE_MODELS = [{ id: "mc26p", name: "Kling 2.6 Pro" }, { id: "happywan", name: "Wan" }];
 var SITE_MARKUP = 4;
 var isApp = (req) => /SnapDanceApp\//.test(String(req?.headers?.["x-client"] || ""));
-var siteDefault = () => SITE_MODELS.some((m) => m.id === db.settings.motionModel) ? db.settings.motionModel : "mc26";
+var siteDefault = () => SITE_MODELS.some((m) => m.id === db.settings.motionModel) ? db.settings.motionModel : "mc26p";
 var STYLE_MODELS = [
   {
     id: "hailuo512",
@@ -1141,6 +1141,11 @@ async function moderate(key, photos, refPath, refDuration, extra, lang) {
 }
 // Первое видео на сайте бесплатно: 5 секунд, Wan. Одно на код и на IP, не больше TRIAL_DAILY штук за 24 часа на весь сайт.
 db.trials ||= [];
+if (!db.settings.kling26pro) {
+  db.settings.kling26pro = true;
+  db.settings.motionModel = "mc26p";
+  save();
+}
 var TRIAL_SEC = 5;
 var TRIAL_DAILY = 5;
 var trialIp = (req) => crypto.createHash("sha256").update("sd-trial|" + (String(req.headers["x-real-ip"] || "").trim() || String(req.headers["x-forwarded-for"] || "").split(",").pop().trim() || req.socket?.remoteAddress || "")).digest("hex").slice(0, 24);
