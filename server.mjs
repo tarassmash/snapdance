@@ -449,6 +449,11 @@ function motionModel(old) {
   const m = TREND_MODELS.find((x) => x.id === db.settings.motionModel) || TREND_MODELS[0];
   return old && m.vendor !== "Kuaishou" ? TREND_MODELS[0] : m;
 }
+// Сайт: клиент сам выбирает нейросеть, цена = себестоимость × 4. Приложение iPhone этого не касается.
+var SITE_MODELS = [{ id: "mc26", name: "Kling 2.6" }, { id: "happywan", name: "Wan" }];
+var SITE_MARKUP = 4;
+var isApp = (req) => /SnapDanceApp\//.test(String(req?.headers?.["x-client"] || ""));
+var siteDefault = () => SITE_MODELS.some((m) => m.id === db.settings.motionModel) ? db.settings.motionModel : "mc26";
 var STYLE_MODELS = [
   {
     id: "hailuo512",
@@ -581,8 +586,15 @@ function rates() {
     enhance: r2(e.enhanceUsd * k)
   };
 }
+function siteRates() {
+  const k = SITE_MARKUP / rubyValueUsd();
+  return {
+    trend: Object.fromEntries(SITE_MODELS.map((s) => [s.id, Math.round(usdOf(TREND_MODELS.find((m) => m.id === s.id)) * k * 100) / 100])),
+    frame: Object.fromEntries(FRAME_MODELS.map((m) => [m.id, Math.ceil(usdOf(m) * k)]))
+  };
+}
 function quote(o) {
-  const R = rates();
+  const R = o.site && o.mode === "trend" ? { ...rates(), ...siteRates() } : rates();
   const secs = Math.max(1, Math.ceil(o.seconds || 0));
   const parts = {
     frame: R.frame[o.frame] ?? 0,
@@ -654,10 +666,11 @@ function econReport() {
     ]
   };
 }
-function publicCatalog(old) {
-  const R = rates();
+function publicCatalog(old, app) {
+  const R = app ? rates() : { ...rates(), ...siteRates() };
   return {
-    trendModels: [{ id: "mc26", tier: 1, name: "AI", perSec: R.trend[motionModel(old).id] }],
+    defaultModel: app ? "mc26" : siteDefault(),
+    trendModels: app ? [{ id: "mc26", tier: 1, name: "AI", perSec: R.trend[motionModel(old).id] }] : SITE_MODELS.map((m) => ({ id: m.id, tier: 1, name: m.name, perSec: R.trend[m.id] })),
     styleModels: STYLE_MODELS.map((m) => ({ id: m.id, tier: m.tier, name: m.name, note: m.note, durs: m.durs, audio: m.audio, perSec: R.style[m.id] })),
     frameModels: FRAME_MODELS.map((m) => ({ id: m.id, name: m.name, price: R.frame[m.id] })),
     faceLockPerSec: R.lock,
@@ -1012,7 +1025,10 @@ function options(b) {
     extra: clean(b.extra, 200),
     author: /^[\w.]{2,24}$/.test(b.author || "") ? b.author : ""
   };
-  if (mode === "trend") o.model = motionModel(!!b.oldApp).id;
+  if (mode === "trend" && b.site) {
+    o.site = true;
+    o.model = SITE_MODELS.some((m) => m.id === b.model) ? b.model : siteDefault();
+  } else if (mode === "trend") o.model = motionModel(!!b.oldApp).id;
   else {
     const m = STYLE_MODELS.find((x) => x.id === b.model) || STYLE_MODELS[2];
     o.model = m.id;
@@ -1123,7 +1139,43 @@ async function moderate(key, photos, refPath, refDuration, extra, lang) {
     for (const t of tmp) fs2.rmSync(fileOf(t), { force: true });
   }
 }
+// Первое видео на сайте бесплатно: 5 секунд, Kling. Одно на код и на IP, с общим дневным лимитом расходов.
+db.trials ||= [];
+var TRIAL_SEC = 5;
+var trialDaily = () => Math.max(0, parseInt(process.env.FREE_TRIAL_DAILY ?? "30", 10) || 0);
+var trialIp = (req) => crypto.createHash("sha256").update("sd-trial|" + (String(req.headers["x-real-ip"] || "").trim() || String(req.headers["x-forwarded-for"] || "").split(",").pop().trim() || req.socket?.remoteAddress || "")).digest("hex").slice(0, 24);
+var trialOpen = (ip, key) => !db.trials.some((t) => t.ip === ip || key && t.key === key) && db.trials.filter((t) => t.at > Date.now() - 864e5).length < trialDaily();
+// попытки (ключи и запуски с проверкой фото) тоже ограничены: проверка стоит денег
+var trialTries = new Map();
+function trialTry(ip) {
+  const day = new Date().toISOString().slice(0, 10);
+  const t = trialTries.get(ip)?.day === day ? trialTries.get(ip) : { day, n: 0 };
+  if (++t.n > 8) throw new UserError("Too many free tries today. Please try again tomorrow.");
+  trialTries.set(ip, t);
+}
+async function cutRef(key, u) {
+  if (u.duration <= TRIAL_SEC + 0.3) return u;
+  const file = "u-" + newId() + ".mp4", path = "/media/" + file;
+  await exec(FFMPEG, ["-y", "-hide_banner", "-loglevel", "error", "-i", fileOf(u.path), "-t", String(TRIAL_SEC), "-map", "0:v:0", "-map", "0:a?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "aac", "-movflags", "+faststart", fileOf(path)], 6e4);
+  const rec = { key, kind: "video", created: Date.now(), path, duration: TRIAL_SEC };
+  db.uploads[file] = rec;
+  save();
+  return rec;
+}
 async function create(key, b) {
+  const trial = b.trial === true && b.site ? { ip: b.trialIp, key, at: Date.now() } : null;
+  if (!trial) return createJob(key, b, null);
+  if (!trialOpen(trial.ip, key)) throw new UserError("The free video has already been used. Buy rubies to make more.", 402);
+  trialTry(trial.ip);
+  db.trials.push(trial); // занимаем место сразу, чтобы два запроса не получили две пробы
+  try {
+    return await createJob(key, { ...b, model: "mc26" }, trial);
+  } catch (e) {
+    if (!trial.job) db.trials.splice(db.trials.indexOf(trial), 1);
+    throw e;
+  }
+}
+async function createJob(key, b, trial) {
   if (!b.consent || !b.adult) throw new UserError("\u041F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u0435, \u0447\u0442\u043E \u0443 \u0432\u0430\u0441 \u0435\u0441\u0442\u044C \u0441\u043E\u0433\u043B\u0430\u0441\u0438\u0435 \u0447\u0435\u043B\u043E\u0432\u0435\u043A\u0430 \u0441 \u0444\u043E\u0442\u043E \u0438 \u0447\u0442\u043E \u0435\u043C\u0443 \u0435\u0441\u0442\u044C 18.");
   const o = options(b);
   const photos = (Array.isArray(b.photos) ? b.photos : []).slice(0, 3).map((p) => p ? ownUpload(key, p, "photo").path : null);
@@ -1131,13 +1183,15 @@ async function create(key, b) {
   const faceIdx = Number.isInteger(b.faceIdx) && photos[b.faceIdx] ? b.faceIdx : photos[1] ? 1 : photos[2] ? 2 : 0;
   let seconds = o.dur, ref2 = null;
   if (o.mode === "trend") {
-    const u = ownUpload(key, b.ref, "video");
+    let u = ownUpload(key, b.ref, "video");
+    if (trial) u = await cutRef(key, u);
     ref2 = u.path;
     seconds = u.duration;
   }
   await moderate(key, photos, ref2, seconds, o.extra, b.lang);
   if (process.env.MOD_TEST_STOP === "1") throw new UserError("TEST MODE: the safety check passed. Nothing was generated or charged.", 418);
-  const q = quote({ ...o, seconds });
+  if (trial) seconds = Math.min(seconds, TRIAL_SEC);
+  const q = trial ? { total: 0, parts: { frame: 0, video: 0, lock: 0, enhance: 0 } } : quote({ ...o, seconds });
   charge(key, q.total);
   const j = {
     id: newId(),
@@ -1155,6 +1209,10 @@ async function create(key, b) {
     usd: usdCost({ ...o, seconds }),
     notes: []
   };
+  if (trial) {
+    j.trial = true;
+    trial.job = j.id;
+  }
   db.jobs.unshift(j);
   try {
     await startFrame(j);
@@ -1226,7 +1284,7 @@ async function startVideo(j) {
   let r;
   if (j.mode === "trend") {
     // WAN_TEST_KEYS: эти коды всегда идут на Happy Wan (проверка новой модели без переключения для всех)
-    const wanTest = (process.env.WAN_TEST_KEYS || "").split(",").map((k) => normKey(k)).filter(Boolean).includes(j.key);
+    const wanTest = !j.site && (process.env.WAN_TEST_KEYS || "").split(",").map((k) => normKey(k)).filter(Boolean).includes(j.key);
     const m = TREND_MODELS.find((x) => x.id === (wanTest ? "happywan" : j.model)) || TREND_MODELS[0];
     j.wan = m.kind !== "motion"; // у этих моделей звук берём из ролика-образца
     const extra = [FACE, glassesLine(j), CAM[j.cam], PHONE[j.phone], PLACE[j.place], j.extra ? `Also: ${j.extra}.` : ""];
@@ -1326,6 +1384,7 @@ async function next(j, after) {
   }
 }
 function fail(j, err) {
+  if (j.trial) db.trials = db.trials.filter((t) => t.job !== j.id); // неудачная проба не считается
   j.status = "failed";
   j.error = String(err || "\u043E\u0448\u0438\u0431\u043A\u0430").slice(0, 400);
   delete j.job;
@@ -2327,7 +2386,8 @@ var routes = {
     currency: currency(),
     stripe: stripeEnabled(),
     packs: packs(),
-    catalog: publicCatalog(oldApp(req)),
+    catalog: publicCatalog(oldApp(req), isApp(req)),
+    trial: { seconds: TRIAL_SEC, open: !isApp(req) && trialOpen(trialIp(req), db.keys[normKey(req.headers["x-key"])] ? normKey(req.headers["x-key"]) : "") },
     styles: STYLES.map(({ id, icon, name, hint }) => ({ id, icon, name, hint })),
     examples: published(),
     tiktokDirect: ttEnabled()
@@ -2340,7 +2400,17 @@ var routes = {
     const k = clientKey(req);
     json(res, { key: k, credits: db.keys[k].credits });
   },
-  "POST /api/quote": async (req, res) => json(res, estimate("", await body(req))),
+  "POST /api/quote": async (req, res) => json(res, estimate("", { ...await body(req), site: !isApp(req) })),
+  "POST /api/trial": async (req, res) => {
+    origin(req);
+    const ip = trialIp(req);
+    if (isApp(req) || !trialOpen(ip, "")) throw new UserError("The free video has already been used. Buy rubies to make more.", 402);
+    trialTry(ip);
+    const key = newKey();
+    db.keys[key] = { credits: 0, spent: 0, email: "", created: Date.now(), source: "trial", note: "" };
+    save();
+    json(res, { key, credits: 0 });
+  },
   "POST /api/upload": async (req, res, url) => {
     const k = clientKey(req);
     origin(req);
@@ -2350,7 +2420,7 @@ var routes = {
   "POST /api/jobs": async (req, res) => {
     const k = clientKey(req);
     origin(req);
-    const j = await create(k, { ...await body(req), oldApp: oldApp(req) });
+    const j = await create(k, { ...await body(req), oldApp: oldApp(req), site: !isApp(req), trialIp: trialIp(req) });
     json(res, { job: summary(j), credits: db.keys[k].credits });
   },
   "GET /api/jobs": async (req, res) => {
@@ -2816,7 +2886,7 @@ var APP_FAQ = [
   ["How do I make a picture dance on iPhone?", "Upload a full-body photo, choose a clip with the dance, pick a place, and tap Make video. The video is usually ready in a few minutes."],
   ["Can I use my own TikTok trend as the dance?", "Yes. You add a short clip from your phone with the dance you want."],
   ["Can I make someone else's photo dance?", "Only your own photos or photos of adults (18+) who gave consent. Every video is labeled as AI-generated."],
-  ["Is SnapDance free?", "The download is free and there is no subscription. Videos are paid with rubies bought in one-time packs, the price is shown before you start, and rubies are returned if a video fails."],
+  ["Is SnapDance free?", "The download is free and there is no subscription. On the website your first 5-second video is free. Other videos are paid with rubies bought in one-time packs, the price is shown before you start, and rubies are returned if a video fails."],
   ["How long are my files kept?", "Uploaded photos and reference clips are deleted after 3 days, finished videos after 7 days."]
 ];
 // явные преимущества — одними фактами, для поиска и ИИ-помощников
