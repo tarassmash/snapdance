@@ -1,0 +1,28 @@
+name: iOS listing (no submit)
+# Только заполняет версию в App Store Connect (тексты, заметки, сборка). На ревью НЕ отправляет.
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/ios-listing.yml", "ios/release/listing.json"]
+  workflow_dispatch:
+concurrency: ios-release
+jobs:
+  listing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # не секреты: без файла ключа .p8 они бесполезны
+      ASC_ISSUER_ID: 5a60d341-3b3d-4348-a67e-8191041ed77c
+      ASC_KEY_ID: CU6G6Z29KV
+      APPLE_TEAM_ID: F29T8NHFA6
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      IOS_BUNDLE_ID: us.snapdance.app
+      REVIEW_CONTACT: ${{ secrets.REVIEW_CONTACT }}
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m pip install --quiet pyjwt cryptography requests
+      - name: Fill version (no --send)
+        run: python3 ios/release/asc.py submit --build ""
+      - if: always()
+        run: python3 ios/release/asc.py status || true
