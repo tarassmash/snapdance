@@ -416,6 +416,29 @@ def cmd_screenshots(shots: Path):
             warn(f"{pid}: {e}")
 
 
+def cmd_preview(video: Path):
+    """Видео-превью (запись экрана приложения) в английскую страницу; остальные языки берут его же."""
+    app = the_app()
+    step("Видео-превью")
+    l = version_locs(version(app))["en-US"]
+    sets = call("GET", f"/v1/appStoreVersionLocalizations/{l['id']}/appPreviewSets")["data"]
+    st = next((x for x in sets if x["attributes"]["previewType"] == "IPHONE_67"), None)
+    if st:
+        for old in call("GET", f"/v1/appPreviewSets/{st['id']}/appPreviews")["data"]:
+            call("DELETE", f"/v1/appPreviews/{old['id']}")
+    else:
+        st = call("POST", "/v1/appPreviewSets", {"data": {"type": "appPreviewSets", "attributes": {"previewType": "IPHONE_67"},
+                                                          "relationships": {"appStoreVersionLocalization": rel("appStoreVersionLocalizations", l["id"])}}})["data"]
+    pid = upload("/v1/appPreviews", "appPreviewSet", "appPreviewSets", st["id"], video, "appPreviews")
+    for _ in range(40):
+        a = call("GET", f"/v1/appPreviews/{pid}")["data"]["attributes"]
+        state = a.get("assetDeliveryState") or {}
+        print(f"  превью: {state.get('state')} {state.get('errors') or ''}")
+        if state.get("state") in ("COMPLETE", "FAILED"):
+            break
+        time.sleep(30)
+
+
 def wait_build(app, number):
     if not number:
         bs = call("GET", "/v1/builds", params={"filter[app]": app["id"], "sort": "-uploadedDate", "limit": 1})["data"]
@@ -580,7 +603,7 @@ def cmd_status():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["setup", "screenshots", "submit", "status", "certs", "beta", "iaptext"])
+    ap.add_argument("cmd", choices=["setup", "preview", "screenshots", "submit", "status", "certs", "beta", "iaptext"])
     ap.add_argument("dir", nargs="?")
     ap.add_argument("--build")
     ap.add_argument("--send", action="store_true")
@@ -594,6 +617,8 @@ def main():
             setup_app_info(app)
             setup_pricing(app, terr)
             setup_iaps(app, terr)
+        elif a.cmd == "preview":
+            cmd_preview(Path(a.dir or "preview.mp4"))
         elif a.cmd == "screenshots":
             cmd_screenshots(Path(a.dir or "shots"))
         elif a.cmd == "beta":
