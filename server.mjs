@@ -2754,19 +2754,18 @@ function legalPage(req, l, kind) {
 var APP_STORE_URL = "https://apps.apple.com/us/app/id6837738468";
 var APP_NAME = "SnapDance AI: Photo to Dance";
 var APP_FAQ = [
-  ["What is SnapDance AI?", "SnapDance AI: Photo to Dance is an iPhone app that turns one full-body photo into a vertical AI dance video. You choose a dance clip and the person in the photo performs that dance with the clip's original sound."],
-  ["How do I make a photo dance on iPhone?", "Upload a full-body photo, choose a clip with the dance, pick a place, and tap Make video. The video is usually ready in 3 to 8 minutes."],
-  ["Can I use my own TikTok trend as the dance?", "Yes. You add a clip from your phone with the dance you want. The first 15 seconds are used."],
-  ["Is it a subscription?", "No. You buy rubies in one-time packs: 480 for $8, 960 for $16 or 1440 for $24 (US prices). A video up to 15 seconds costs about 158 rubies, and the price is shown before you start. If a video fails, the rubies are returned."],
-  ["Which AI model does it use?", "Motion is generated with Kling 2.6."],
-  ["Whose photos can I use?", "Only your own photos or photos of adults (18+) who gave consent. Every video is labeled as AI-generated."],
+  ["What is SnapDance AI?", "SnapDance AI: Photo to Dance is an iPhone app, an AI dance video generator that turns one full-body photo into a vertical dance video. You choose a dance clip and the person in the photo performs that dance with the clip's original sound."],
+  ["How do I make a picture dance on iPhone?", "Upload a full-body photo, choose a clip with the dance, pick a place, and tap Make video. The video is usually ready in a few minutes."],
+  ["Can I use my own TikTok trend as the dance?", "Yes. You add a short clip from your phone with the dance you want."],
+  ["Can I make someone else's photo dance?", "Only your own photos or photos of adults (18+) who gave consent. Every video is labeled as AI-generated."],
+  ["Is SnapDance free?", "The download is free and there is no subscription. Videos are paid with rubies bought in one-time packs, the price is shown before you start, and rubies are returned if a video fails."],
   ["How long are my files kept?", "Uploaded photos and reference clips are deleted after 3 days, finished videos after 7 days."]
 ];
 function appLd(o) {
   return { "@context": "https://schema.org", "@type": "MobileApplication", name: APP_NAME, url: o + "/app", downloadUrl: APP_STORE_URL, installUrl: APP_STORE_URL, sameAs: APP_STORE_URL, operatingSystem: "iOS 16.0 or later", applicationCategory: "MultimediaApplication", description: APP_FAQ[0][1], offers: { "@type": "Offer", price: "0", priceCurrency: "USD", description: "Free download with in-app purchases" } };
 }
 function appPage(req) {
-  const o = siteOrigin(req), title = APP_NAME + " — make a photo dance on iPhone", desc = "iPhone app that turns one photo into a vertical AI dance video for TikTok, Reels and Shorts. Copy a trending dance clip. No subscription.";
+  const o = siteOrigin(req), title = APP_NAME + " — AI app to make a picture dance", desc = "AI dance video generator for iPhone: make a photo dance, copy a viral TikTok dance and get a vertical video for Reels and Shorts. No subscription.";
   const ld = [appLd(o), { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: APP_FAQ.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) }];
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escH(title)}</title><meta name="description" content="${escH(desc)}"><link rel="canonical" href="${escH(o)}/app"><meta property="og:type" content="website"><meta property="og:title" content="${escH(title)}"><meta property="og:description" content="${escH(desc)}"><meta property="og:url" content="${escH(o)}/app"><meta name="theme-color" content="#0c0b10">${ld.map((x) => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, "\\u003c")}</script>`).join("")}<style>body{margin:0;background:#0c0b10;color:#f4f1fa;font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:720px;margin:0 auto;padding:28px 18px 60px}a{color:#c6ff3d}h1{font-size:30px;line-height:1.2;margin:18px 0}h2{font-size:19px;margin:28px 0 6px}h3{font-size:16px;margin:18px 0 4px}p,li{color:#c9c5d6}p{margin:0}.btn{display:inline-block;margin-top:18px;background:#c6ff3d;color:#10120a;font-weight:700;text-decoration:none;border-radius:999px;padding:13px 22px}</style>${pixels()}</head><body><main><a href="/en">SnapDance</a><h1>${escH(APP_NAME)}</h1><p>${escH(APP_FAQ[0][1])}</p><p style="margin-top:18px"><a href="${APP_STORE_URL}"><img src="https://tools.applemediaservices.com/api/badges/download-on-the-app-store/black/en-us" alt="Download on the App Store" height="48"></a></p><h2>How it works</h2><ol><li>Upload a full-body photo (a face close-up can be added for a better likeness).</li><li>Choose a clip with the dance.</li><li>Pick a place: street, room, dance studio, beach, home party, night club, rooftop at sunset and more.</li><li>Add sunglasses if you like.</li><li>Tap Make video and save or share the vertical result.</li></ol><h2>Questions and answers</h2>${APP_FAQ.map(([q, a]) => `<h3>${escH(q)}</h3><p>${escH(a)}</p>`).join("")}<p style="margin-top:28px"><a href="/en/privacy">Privacy</a> · <a href="/en/terms">Terms</a></p></main></body></html>`;
 }
@@ -2790,11 +2789,12 @@ function llmsText(req) {
   const ps = (packs() || []).filter((p) => p.price);
   return [
     `# ${BRAND}`, "",
-    `> ${BRAND} turns one photo into a vertical 9:16 dance video that looks filmed on a phone, ready for TikTok, Instagram Reels and YouTube Shorts. Copy any trending dance from a TikTok clip or pick a dance style. Available in Spanish, English and Russian.`, "",
+    `> ${BRAND} is an AI dance video generator: it makes a photo dance, turning one picture into a vertical 9:16 video that looks filmed on a phone, ready for TikTok, Instagram Reels and YouTube Shorts. Copy any trending dance from a TikTok clip or pick a dance style. Available in Spanish, English and Russian.`, "",
     "## Key facts",
+    "- Also searched as: make a photo dance, photo to dance video AI, AI dance generator, make a picture dance, viral TikTok dance AI, hacer bailar una foto con IA, оживить фото танец.",
     `- Website: ${o}/ (Spanish), ${o}/en (English), ${o}/ru (Russian)`,
     "- Input: one full-body photo (optionally 1–2 face photos for better likeness) and either a reference dance video or a dance style.",
-    "- Output: vertical 1080×1920 video with the original trend sound, up to Full HD 60 fps.",
+    "- Output: vertical 9:16 video with the original trend sound.",
     "- Time: usually 3–8 minutes; the video appears in “My videos”.",
     "- Payment: rubies bought in one-time packs via Stripe; the exact price of each video is shown before creating it; rubies never expire; failed generations are refunded automatically.",
     "- Privacy: uploaded photos and reference videos are deleted after 3 days; finished videos after 7 days.",
