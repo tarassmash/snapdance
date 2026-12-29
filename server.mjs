@@ -1288,9 +1288,7 @@ async function startVideo(j) {
   const refs = refsFor(U.face, U.all, j.frameUrl);
   let r;
   if (j.mode === "trend") {
-    // WAN_TEST_KEYS: эти коды всегда идут на Happy Wan (проверка новой модели без переключения для всех)
-    const wanTest = !j.site && (process.env.WAN_TEST_KEYS || "").split(",").map((k) => normKey(k)).filter(Boolean).includes(j.key);
-    const m = TREND_MODELS.find((x) => x.id === (wanTest ? "happywan" : j.model)) || TREND_MODELS[0];
+    const m = TREND_MODELS.find((x) => x.id === j.model) || TREND_MODELS[0];
     j.wan = m.kind !== "motion"; // у этих моделей звук берём из ролика-образца
     const extra = [FACE, glassesLine(j), CAM[j.cam], PHONE[j.phone], PLACE[j.place], j.extra ? `Also: ${j.extra}.` : ""];
     const prompt = [`${m.elements ? "@Element1" : "The person from the image"} dances, repeating the exact choreography and timing of the reference video, moving from the very first frame.`, ...extra, NEG].filter(Boolean).join(" ");
