@@ -505,7 +505,7 @@ img, video, iframe { max-width: 100% !important; height: auto; }
         <div id="trendBox">
           <div class="drop" id="refDrop" tabindex="0" role="button" data-ta="aria-label:ref.aria">
             <div class="ph" id="refPh"><span class="plus" aria-hidden="true">+</span><b data-t="ref.title">Vídeo con el baile viral</b><span data-t="ref.sub">Cualquier duración: usamos los primeros 15 s. Una persona de cuerpo entero</span></div>
-            <video id="refVid" muted playsinline webkit-playsinline loop autoplay controls preload="auto" hidden></video>
+            <video id="refVid" muted playsinline webkit-playsinline loop preload="auto" disablepictureinpicture hidden></video>
           </div>
           <input type="file" id="refIn" accept="video/*" hidden>
           <button type="button" id="refChange" class="glchip" hidden data-t="ref.change" style="width:100%;margin-top:8px;font-size:14px">Elegir otro vídeo</button>
@@ -1137,13 +1137,13 @@ const NUM_LOC = { es: "es-ES", en: "en-GB", ru: "ru-RU", fr: "fr-FR", de: "de-DE
   function takeRef(f) {
     if (!/^video\//.test(f.type) && !/\.(mp4|mov|webm|m4v)$/i.test(f.name)) return showErr(t("err.notVideo"));
     if (f.size > 120e6) return showErr(t("err.big"));
-    const v = $("refVid"); v.muted = true; v.src = URL.createObjectURL(f); v.load();
-    // телефон не рисует кадр, пока видео не запустили или не перемотали
-    v.onloadeddata = () => { if (v.paused && !v.currentTime) v.currentTime = 0.1; v.play().catch(() => {}); };
+    const v = $("refVid"), still = matchMedia("(hover: none)").matches; v.muted = true; v.src = URL.createObjectURL(f) + "#t=0.1"; v.load();
+    // на телефоне только кадр в рамке: запуск в некоторых браузерах открывает ролик на весь экран
+    v.onloadeddata = () => { if (v.paused && !v.currentTime) v.currentTime = 0.1; if (!still) v.play().catch(() => {}); };
     v.onloadedmetadata = () => {
       const cut = v.duration > MAX_REF + 0.3;
       ref = { file: f, duration: Math.min(v.duration, MAX_REF), path: "" };
-      if (cut) toast(t("ref.cut", { s: MAX_REF }), 5000); v.hidden = false; $("refPh").hidden = true; $("refChange").hidden = false; v.play().catch(() => {}); hideErr(); price();
+      if (cut) toast(t("ref.cut", { s: MAX_REF }), 5000); v.hidden = false; $("refPh").hidden = true; $("refChange").hidden = false; hideErr(); price();
     };
     v.onerror = () => { ref = { file: f, duration: 0, path: "" }; v.hidden = true; $("refChange").hidden = true; $("refPh").hidden = false; $("refPh").innerHTML = `<span class="big">✅</span><b>${esc(t("ref.ok", { name: f.name || "video" }))}</b>`; hideErr(); price(); };
   }
