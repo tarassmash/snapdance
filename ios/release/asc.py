@@ -507,32 +507,53 @@ def _after_review(app, v, send):
         call("POST", "/v1/reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems", "relationships": {
             "reviewSubmission": rel("reviewSubmissions", sub["id"]), "appStoreVersion": rel("appStoreVersions", v["id"])}}})
     print("  версия добавлена")
+    for pid, iap in iaps(app).items():  # новые тексты пакетов уходят на проверку вместе с версией
+        for iv in iap_versions(iap["id"]):
+            if iv["attributes"].get("state") == "PREPARE_FOR_SUBMISSION":
+                try:
+                    call("POST", "/v1/reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems", "relationships": {
+                        "reviewSubmission": rel("reviewSubmissions", sub["id"]), "inAppPurchaseVersion": rel("inAppPurchaseVersions", iv["id"])}}})
+                    print(f"  {pid}: новый текст добавлен к проверке")
+                except ASCError as e:
+                    warn(e)
     _submit_iaps(app)
     call("PATCH", f"/v1/reviewSubmissions/{sub['id']}", {"data": {"type": "reviewSubmissions", "id": sub["id"], "attributes": {"submitted": True}}})
     print("  ✅ Отправлено на проверку App Review")
 
 
+def iap_versions(iid):
+    return call("GET", f"/v2/inAppPurchases/{iid}/versions", params={"limit": 50})["data"]
+
+
 def cmd_iaptext():
-    """Меняет только тексты описаний пакетов рубинов. Цены не трогает, на ревью не отправляет."""
+    """Меняет только тексты описаний пакетов рубинов (новая версия текста). Цены не трогает, на ревью не отправляет."""
     app = the_app()
     have = iaps(app)
     bid = os.environ.get("IOS_BUNDLE_ID") or META["bundleId"]
     for p in META["iap"]:
         iap = have[f"{bid}.rubies.{p['pack']}"]
         step(f"Описания {p['pack']}")
-        for l in call("GET", f"/v2/inAppPurchases/{iap['id']}/inAppPurchaseLocalizations")["data"]:
-            loc = l["attributes"]["locale"]
-            if loc not in META["locales"]:
-                continue
-            d = META["locales"][loc]["iapDesc"][str(p["rubies"])]
+        v = next((x for x in iap_versions(iap["id"]) if x["attributes"].get("state") == "PREPARE_FOR_SUBMISSION"), None)
+        if not v:
+            v = call("POST", "/v1/inAppPurchaseVersions", {"data": {"type": "inAppPurchaseVersions", "relationships": {
+                "inAppPurchase": rel("inAppPurchases", iap["id"])}}})["data"]
+        url = f"/v1/inAppPurchaseVersions/{v['id']}/localizations"
+        have_loc = {l["attributes"]["locale"]: l for l in call("GET", url, params={"limit": 50})["data"]}
+        old = {l["attributes"]["locale"]: l["attributes"] for l in call("GET", f"/v2/inAppPurchases/{iap['id']}/inAppPurchaseLocalizations")["data"]}
+        for loc, m in META["locales"].items():
+            d = m["iapDesc"][str(p["rubies"])]
             try:
-                call("PATCH", f"/v1/inAppPurchaseLocalizations/{l['id']}", {"data": {"type": "inAppPurchaseLocalizations", "id": l["id"], "attributes": {"description": d}}})
-                print(f"  {loc}: ок — {d}")
+                if loc in have_loc:
+                    lid = have_loc[loc]["id"]
+                    call("PATCH", f"/v2/inAppPurchaseLocalizations/{lid}", {"data": {"type": "inAppPurchaseLocalizations", "id": lid, "attributes": {"description": d}}})
+                elif loc in old:
+                    call("POST", "/v2/inAppPurchaseLocalizations", {"data": {"type": "inAppPurchaseLocalizations",
+                        "attributes": {"locale": loc, "name": old[loc]["name"], "description": d},
+                        "relationships": {"version": rel("inAppPurchaseVersions", v["id"])}}})
             except ASCError as e:
                 warn(f"{loc}: {e}")
-        for l in call("GET", f"/v2/inAppPurchases/{iap['id']}/inAppPurchaseLocalizations")["data"]:
-            a = l["attributes"]
-            print(f"  сейчас {a['locale']}: {a.get('description')} [{a.get('state')}]")
+        for l in call("GET", url, params={"limit": 50})["data"]:
+            print(f"  новая версия {l['attributes']['locale']}: {l['attributes'].get('description')}")
 
 
 def cmd_certs():
