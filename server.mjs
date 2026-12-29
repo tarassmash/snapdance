@@ -3031,6 +3031,8 @@ function serveStatic(req, res, pathname) {
     return res.end("tiktok-developers-site-verification=" + tv[1]);
   }
   if (pathname === "/app") return sendHtml(req, res, 200, appPage(req));
+  // IndexNow: ключ подтверждает, что адреса в Bing и других поисковиках подаёт владелец сайта
+  if (pathname === "/5f432489f203488986804482b64c4554.txt") { res.writeHead(200, { "content-type": "text/plain; charset=utf-8" }); return res.end("5f432489f203488986804482b64c4554"); }
   if (pathname === "/google1fb72916db470e8e.html") { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); return res.end("google-site-verification: google1fb72916db470e8e.html"); }
   if (pathname === "/llms.txt") { res.writeHead(200, { "content-type": "text/markdown; charset=utf-8" }); return res.end(llmsText(req)); }
   res.writeHead(302, { location: "/" });
