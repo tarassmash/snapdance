@@ -72,6 +72,7 @@ label.f { display: grid; gap: 6px; font-size: 13px; font-weight: 700; color: var
 .drop .ph b { color: var(--ink); font-size: 16px; }
 .drop .ph span.big { font-size: 34px; }
 .drop img, .drop video { max-height: 340px; border-radius: 12px; }
+#refVid { width: 100%; height: 320px; object-fit: contain; background: #000; }
 .drop .x { position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,.6); color: #fff; border: 0; border-radius: 999px; padding: 4px 10px; font: 700 12px var(--f); cursor: pointer; }
 .checks { display: grid; gap: 8px; }
 .checks label { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; cursor: pointer; }
@@ -214,7 +215,7 @@ label.f { display: grid; gap: 6px; font-size: 13px; font-weight: 700; color: var
 @media (hover: none) { .ex .vbox:not(.playing) .tapplay { display: block; } }
 .wish { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: none; color: inherit; font: 500 16px/1.4 var(--f); resize: vertical; }
 .wishmic { display: block; font-size: 14px; }
-.wishmic[hidden] { display: none; }
+.wishmic[hidden], #refChange[hidden] { display: none; }
 .wishnote { opacity: .65; font-size: 12px; }
 details.glbox > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
 details.glbox > summary::-webkit-details-marker { display: none; }
@@ -500,9 +501,10 @@ img, video, iframe { max-width: 100% !important; height: auto; }
         <div id="trendBox">
           <div class="drop" id="refDrop" tabindex="0" role="button" data-ta="aria-label:ref.aria">
             <div class="ph" id="refPh"><span class="big">🎬</span><b data-t="ref.title">Vídeo con el baile viral</b><span data-t="ref.sub">Cualquier duración: usamos los primeros 15 s. Una persona de cuerpo entero</span></div>
-            <video id="refVid" muted playsinline loop hidden></video>
+            <video id="refVid" muted playsinline webkit-playsinline loop autoplay controls preload="auto" hidden></video>
           </div>
           <input type="file" id="refIn" accept="video/*" hidden>
+          <button type="button" id="refChange" class="glchip" hidden data-t="ref.change" style="width:100%;margin-top:8px;font-size:14px">Elegir otro vídeo</button>
           <a class="findlink" href="https://www.tiktok.com/tag/dancechallenge" target="_blank" rel="noopener" data-t="tr.find">🔎 Buscar bailes de tendencia en TikTok</a>
         </div>
       </section>
@@ -900,6 +902,12 @@ Object.assign(I18N.ru, {"wish.wait": "⏳ Распознаю…", "wish.denied":
 Object.assign(I18N.fr, {"wish.wait": "⏳ Reconnaissance…", "wish.denied": "Autorisez le micro dans le navigateur ou écrivez votre souhait.", "wish.empty": "Rien entendu. Parlez plus près et réessayez.", "wish.fail": "Reconnaissance impossible. Réessayez ou écrivez."});
 Object.assign(I18N.de, {"wish.wait": "⏳ Wird erkannt…", "wish.denied": "Erlaube das Mikrofon im Browser oder tippe deinen Wunsch.", "wish.empty": "Nichts gehört. Sprich näher und versuch es nochmal.", "wish.fail": "Nicht erkannt. Nochmal versuchen oder tippen."});
 Object.assign(I18N.sv, {"wish.wait": "⏳ Tolkar…", "wish.denied": "Tillåt mikrofonen i webbläsaren eller skriv ditt önskemål.", "wish.empty": "Inget hördes. Prata närmare och försök igen.", "wish.fail": "Kunde inte tolka. Försök igen eller skriv."});
+Object.assign(I18N.es, {"ref.change": "Elegir otro vídeo"});
+Object.assign(I18N.en, {"ref.change": "Choose another video"});
+Object.assign(I18N.ru, {"ref.change": "Выбрать другое видео"});
+Object.assign(I18N.fr, {"ref.change": "Choisir une autre vidéo"});
+Object.assign(I18N.de, {"ref.change": "Anderes Video wählen"});
+Object.assign(I18N.sv, {"ref.change": "Välj en annan video"});
   // Постоянные настройки; модель, длительность, кадр и 1080p подбираются под бюджет клиента
   const FIXED = { phone: "oldiphone", cam: "tripod", place: "photo" };
   // оценка качества: модель важнее всего, потом Full HD 60, потом кадр Pro
@@ -1115,20 +1123,23 @@ const NUM_LOC = { es: "es-ES", en: "en-GB", ru: "ru-RU", fr: "fr-FR", de: "de-DE
     style = b.dataset.id; renderStyles(); $("trendBox").hidden = style !== "trend"; price(); hideErr();
     if (style === "trend" && !ref) $("refIn").click();
   };
-  $("refDrop").onclick = () => $("refIn").click();
+  $("refChange").onclick = () => $("refIn").click();
+  $("refDrop").onclick = e => { if (e.target !== $("refVid")) $("refIn").click(); };
   $("refDrop").addEventListener("dragover", e => e.preventDefault());
   $("refDrop").addEventListener("drop", e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) takeRef(f); });
   $("refIn").onchange = () => { const f = $("refIn").files[0]; $("refIn").value = ""; if (f) takeRef(f); };
   function takeRef(f) {
     if (!/^video\//.test(f.type) && !/\.(mp4|mov|webm|m4v)$/i.test(f.name)) return showErr(t("err.notVideo"));
     if (f.size > 120e6) return showErr(t("err.big"));
-    const v = $("refVid"); v.src = URL.createObjectURL(f);
+    const v = $("refVid"); v.muted = true; v.src = URL.createObjectURL(f); v.load();
+    // телефон не рисует кадр, пока видео не запустили или не перемотали
+    v.onloadeddata = () => { if (v.paused && !v.currentTime) v.currentTime = 0.1; v.play().catch(() => {}); };
     v.onloadedmetadata = () => {
       const cut = v.duration > MAX_REF + 0.3;
       ref = { file: f, duration: Math.min(v.duration, MAX_REF), path: "" };
-      if (cut) toast(t("ref.cut", { s: MAX_REF }), 5000); v.hidden = false; $("refPh").hidden = true; v.play().catch(() => {}); hideErr(); price();
+      if (cut) toast(t("ref.cut", { s: MAX_REF }), 5000); v.hidden = false; $("refPh").hidden = true; $("refChange").hidden = false; v.play().catch(() => {}); hideErr(); price();
     };
-    v.onerror = () => { ref = { file: f, duration: 0, path: "" }; v.hidden = true; $("refPh").hidden = false; $("refPh").innerHTML = `<span class="big">✅</span><b>${esc(t("ref.ok", { name: f.name || "video" }))}</b>`; hideErr(); price(); };
+    v.onerror = () => { ref = { file: f, duration: 0, path: "" }; v.hidden = true; $("refChange").hidden = true; $("refPh").hidden = false; $("refPh").innerHTML = `<span class="big">✅</span><b>${esc(t("ref.ok", { name: f.name || "video" }))}</b>`; hideErr(); price(); };
   }
 
   // ---------- цена (та же формула, что на сервере) ----------
