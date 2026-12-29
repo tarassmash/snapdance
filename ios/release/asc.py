@@ -382,7 +382,8 @@ def cmd_screenshots(shots: Path):
     review_details(v)
     for loc, l in locs.items():
         src = META.get("shotLocale", {}).get(loc, loc)
-        files = sorted((shots / src).glob("*.png")) or sorted((shots / "en-US").glob("*.png"))
+        pics = lambda d: sorted([*d.glob("*.png"), *d.glob("*.jpg")])
+        files = pics(shots / src) or pics(shots / "en-US")
         if not files:
             warn(f"{loc}: нет скриншотов"); continue
         dtype = os.environ.get("SHOT_TYPE", "APP_IPHONE_67")
@@ -398,6 +399,8 @@ def cmd_screenshots(shots: Path):
             upload("/v1/appScreenshots", "appScreenshotSet", "appScreenshotSets", s["id"], f, "appScreenshots")
         print(f"  {loc}: {len(files)} шт. ({dtype})")
 
+    if os.environ.get("SKIP_IAP"):
+        return
     step("Скриншот для проверки покупок")
     review_shot = shots / "iap-review.png"
     if not review_shot.exists():
