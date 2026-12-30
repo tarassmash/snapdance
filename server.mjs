@@ -1159,6 +1159,12 @@ if (!db.settings.kling4app) {
   db.settings.motionModel = "kling4";
   save();
 }
+// Kling 4 в приложении 1.0 не сработал (30.12.2026): один раз возвращаем Kling 3 Pro.
+if (!db.settings.kling4back) {
+  db.settings.kling4back = true;
+  db.settings.motionModel = "mc3p";
+  save();
+}
 var TRIAL_SEC = 5;
 var trialDaily = () => Number.isInteger(db.settings.trialDaily) ? db.settings.trialDaily : 5; // меняется в админке
 var trialIp = (req) => crypto.createHash("sha256").update("sd-trial|" + (String(req.headers["x-real-ip"] || "").trim() || String(req.headers["x-forwarded-for"] || "").split(",").pop().trim() || req.socket?.remoteAddress || "")).digest("hex").slice(0, 24);
