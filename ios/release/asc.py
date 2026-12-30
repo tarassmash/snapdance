@@ -439,6 +439,19 @@ def cmd_preview(video: Path):
         time.sleep(30)
 
 
+def cmd_nopreview():
+    """Убирает видео-превью из черновика версии (все языки). Ничего не отправляет."""
+    app = the_app()
+    step("Убираем видео-превью")
+    for loc, l in version_locs(version(app)).items():
+        for st in call("GET", f"/v1/appStoreVersionLocalizations/{l['id']}/appPreviewSets")["data"]:
+            for old in call("GET", f"/v1/appPreviewSets/{st['id']}/appPreviews")["data"]:
+                call("DELETE", f"/v1/appPreviews/{old['id']}")
+                print(f"  {loc}: удалено")
+            left = call("GET", f"/v1/appPreviewSets/{st['id']}/appPreviews")["data"]
+            print(f"  {loc}: осталось видео: {len(left)}")
+
+
 def wait_build(app, number):
     if not number:
         bs = call("GET", "/v1/builds", params={"filter[app]": app["id"], "sort": "-uploadedDate", "limit": 1})["data"]
@@ -603,7 +616,7 @@ def cmd_status():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["setup", "preview", "screenshots", "submit", "status", "certs", "beta", "iaptext"])
+    ap.add_argument("cmd", choices=["setup", "preview", "nopreview", "screenshots", "submit", "status", "certs", "beta", "iaptext"])
     ap.add_argument("dir", nargs="?")
     ap.add_argument("--build")
     ap.add_argument("--send", action="store_true")
@@ -619,6 +632,8 @@ def main():
             setup_iaps(app, terr)
         elif a.cmd == "preview":
             cmd_preview(Path(a.dir or "preview.mp4"))
+        elif a.cmd == "nopreview":
+            cmd_nopreview()
         elif a.cmd == "screenshots":
             cmd_screenshots(Path(a.dir or "shots"))
         elif a.cmd == "beta":
