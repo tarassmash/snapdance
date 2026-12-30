@@ -1153,6 +1153,12 @@ if (!db.settings.kling3pro) {
   db.settings.motionModel = "mc3p";
   save();
 }
+// Приложение 1.0 из App Store: Kling 4 по решению владельца (30.12.2026). Один раз, дальше меняется в админке.
+if (!db.settings.kling4app) {
+  db.settings.kling4app = true;
+  db.settings.motionModel = "kling4";
+  save();
+}
 var TRIAL_SEC = 5;
 var trialDaily = () => Number.isInteger(db.settings.trialDaily) ? db.settings.trialDaily : 5; // меняется в админке
 var trialIp = (req) => crypto.createHash("sha256").update("sd-trial|" + (String(req.headers["x-real-ip"] || "").trim() || String(req.headers["x-forwarded-for"] || "").split(",").pop().trim() || req.socket?.remoteAddress || "")).digest("hex").slice(0, 24);
