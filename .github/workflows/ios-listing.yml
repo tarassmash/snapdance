@@ -25,6 +25,6 @@ jobs:
       - name: Fill version or pack texts (never --send)
         run: |
           CMD=$(python3 -c "import json;print(json.load(open('ios/release/listing.json'))['cmd'])")
-          case "$CMD" in submit) python3 ios/release/asc.py submit --build "$(python3 -c "import json;print(json.load(open('ios/release/listing.json')).get('build',''))")" ;; iaptext) python3 ios/release/asc.py iaptext ;; send-approved) python3 ios/release/asc.py submit --build 34 --send ;; nopreview) python3 ios/release/asc.py nopreview ;; preview) git fetch -q --depth 1 origin store-preview && git show FETCH_HEAD:en.mp4 > /tmp/SnapDance.mp4 && python3 ios/release/asc.py preview /tmp/SnapDance.mp4 ;; screenshots) SKIP_IAP=1 python3 ios/release/asc.py screenshots ios/release/store_shots ;; *) echo "unknown $CMD"; exit 1 ;; esac
+          case "$CMD" in submit) python3 ios/release/asc.py submit --build "$(python3 -c "import json;print(json.load(open('ios/release/listing.json')).get('build',''))")" ;; iaptext) python3 ios/release/asc.py iaptext ;; status) true ;; nopreview) python3 ios/release/asc.py nopreview ;; preview) git fetch -q --depth 1 origin store-preview && git show FETCH_HEAD:en.mp4 > /tmp/SnapDance.mp4 && python3 ios/release/asc.py preview /tmp/SnapDance.mp4 ;; screenshots) SKIP_IAP=1 python3 ios/release/asc.py screenshots ios/release/store_shots ;; *) echo "unknown $CMD"; exit 1 ;; esac
       - if: always()
         run: python3 ios/release/asc.py status || true
