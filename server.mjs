@@ -454,7 +454,7 @@ function motionModel(old) {
   return old && m.vendor !== "Kuaishou" ? TREND_MODELS[0] : m;
 }
 // Сайт: клиент сам выбирает нейросеть, цена = себестоимость × 4. Приложение iPhone этого не касается.
-var SITE_MODELS = [{ id: "mc3p", name: "Kling 3 Pro" }, { id: "happywan", name: "Wan" }];
+var SITE_MODELS = [{ id: "mc3p", name: "Standard" }, { id: "happywan", name: "Premium" }];
 var SITE_MARKUP = 4;
 var isApp = (req) => /SnapDanceApp\//.test(String(req?.headers?.["x-client"] || ""));
 var siteDefault = () => SITE_MODELS.some((m) => m.id === db.settings.motionModel) ? db.settings.motionModel : "mc3p";
