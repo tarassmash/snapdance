@@ -913,7 +913,6 @@ var PHONE = {
 };
 var PLACE = {
   photo: "Keep the same location, background and outfit as in the photo.",
-  video: "Keep the location and background of the first frame for the whole video; keep the same outfit.",
   street: "Outdoors on a busy city street in daylight; keep the same outfit.",
   room: "In a cozy bedroom with fairy lights; keep the same outfit.",
   gym: "In a bright dance studio with a mirror wall; keep the same outfit.",
@@ -1257,17 +1256,6 @@ var refsFor = (face, all, frame) => {
   const r = [...all.filter((u) => u !== face), frame].filter((u, i, a) => u && a.indexOf(u) === i).slice(0, 3);
   return r.length ? r : [face];
 };
-// «фон как на видео»: кадр из ролика-образца — только как пример места для первого кадра
-async function refBackground(j) {
-  try {
-    const out = path4.join(MEDIA_DIR, `${j.id}.bg.jpg`);
-    await exec(FFMPEG, ["-y", "-hide_banner", "-loglevel", "error", "-ss", "0.5", "-i", path4.join(MEDIA_DIR, path4.basename(j.ref)), "-frames:v", "1", "-q:v", "2", out]);
-    return ref(`/media/${j.id}.bg.jpg`);
-  } catch (e) {
-    j.notes.push("фон из ролика не получился: " + e.message);
-    return "";
-  }
-}
 async function startFrame(j) {
   const fm = FRAME_MODELS.find((m) => m.id === j.frame);
   if (!fm?.ep) {
@@ -1277,20 +1265,19 @@ async function startFrame(j) {
   const U = urls(j);
   const style = STYLES.find((s) => s.id === j.style);
   const action = j.mode === "style" ? `starting to dance: ${style.moves.split(":")[0]}` : "in the middle of a dance move";
-  const bg = j.place === "video" && j.ref ? await refBackground(j) : "";
   const prompt = [
     "Create one still frame taken from a vertical 9:16 smartphone video.",
     j.photos.filter(Boolean).length > 1 ? "All reference photos show the same person (full body and face close-ups). The first photo shows the outfit and body." : "",
     "Show this same person: keep the exact face, facial features, skin tone, age, hairstyle, body type and outfit. The face is clearly visible and sharp, turned toward the camera.",
     GLASSES[j.glasses] ? `Add ${GLASSES[j.glasses]} on the person's face, worn naturally.` : "",
-    bg ? "The LAST reference image is a frame from a different video: use ONLY its location, background and lighting as the setting. Never copy the face, body or clothes of anyone in that last image." : PLACE[j.place],
+    PLACE[j.place],
     `Full body visible, caught naturally ${action}, candid and mid-motion, not posing for a photo. Use a different camera angle and framing than the original photo.`,
     j.extra ? `The person also asks (follow it, even if it changes the outfit or the setting): ${j.extra}.` : "",
     CAM[j.cam],
     PHONE[j.phone],
     "No text, no watermark."
   ].filter(Boolean).join(" ");
-  const r = await submit2(fm.ep, { prompt, image_urls: [...[U.main, ...U.all.filter((u) => u !== U.main)].slice(0, 3), ...bg ? [bg] : []], num_images: 1, aspect_ratio: "9:16", resolution: "2K", output_format: "jpeg" }, ["resolution", "output_format"]);
+  const r = await submit2(fm.ep, { prompt, image_urls: [...[U.main, ...U.all.filter((u) => u !== U.main)].slice(0, 3)], num_images: 1, aspect_ratio: "9:16", resolution: "2K", output_format: "jpeg" }, ["resolution", "output_format"]);
   if (!r.ok) {
     j.notes.push("\u043F\u0435\u0440\u0432\u044B\u0439 \u043A\u0430\u0434\u0440 \u043D\u0435 \u0437\u0430\u043F\u0443\u0441\u0442\u0438\u043B\u0441\u044F: " + r.error.admin);
     refund(j.key, j.parts.frame);
