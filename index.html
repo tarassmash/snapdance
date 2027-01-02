@@ -1250,6 +1250,7 @@ const NUM_LOC = { es: "es-ES", en: "en-GB", ru: "ru-RU", fr: "fr-FR", de: "de-DE
   let activeId = "", sending = false;
   async function generate() {
     hideErr();
+    let before = null; // id видео до запроса на создание — чтобы найти новое, если ответ потерялся
     try {
       if (!photos[0]) { $("start").scrollIntoView({ behavior: "smooth" }); throw new Error(t("err.photo0")); }
       if (mode() === "trend" && !ref) throw new Error(t("err.ref2"));
@@ -1269,21 +1270,38 @@ const NUM_LOC = { es: "es-ES", en: "en-GB", ru: "ru-RU", fr: "fr-FR", de: "de-DE
       }
       busy(true, t("busy.start"), "", 8);
       const ps = photos.map(p => p?.path || null), faceIdx = ps[1] ? 1 : ps[2] ? 2 : 0;
+      before = new Set(jobs.map(j => j.id));
       const d = await api("/api/jobs", {
         mode: mode(), photos: ps, faceIdx, consent: true, adult: true, ref: ref?.path, keepSound: true,
         trial, model: trial ? "mc3p" : choice.model, style: mode() === "trend" ? "hands" : style, dur: choice.seconds, extra: $("wish").value.trim(),
         frame: choice.frame, faceLock: false, enhance: choice.enhance, phone: FIXED.phone, cam: FIXED.cam, place: $("placeSel").value, glasses: $("glasses").value, author: "", lang: L,
       });
+      before = null;
       setCredits(d.credits); activeId = d.job.id; jobs.unshift(d.job); renderMine(); track();
       if (trial) cfg.trial.open = false;
       price();
       sdTrack("generate", { item_id: trial ? "free_trial" : mode(), rubies: trial ? 0 : choice.price });
     } catch (e) {
+      // связь оборвалась (Safari: «Load failed»), а сервер продолжает: ждём появления видео
+      const lost = e instanceof TypeError && /load failed|failed to fetch|networkerror/i.test(e.message);
+      if (lost && before && await recover(before)) return;
       if (e.status === 402) openBuy(e.message);
       else if (e.status === 401) { KEY = ""; store.del("sd-key"); openBuy(t("buy.relogin")); }
-      else showErr(e.message);
+      else showErr(lost ? t("err.net") : e.message);
       busy(false); if (!jobs.some(j => j.status === "done")) $("idle").hidden = false;
     } finally { sending = false; }
+  }
+  async function recover(before) {
+    for (let i = 0; i < 40; i++) {
+      busy(true, t("busy.start"), t("busy.wait"), 8);
+      await new Promise(ok => setTimeout(ok, 3000));
+      try {
+        const d = await api("/api/jobs");
+        const j = d.jobs.find(x => !before.has(x.id));
+        if (j) { setCredits(d.credits); jobs = d.jobs; activeId = j.id; renderMine(); track(); price(); return true; }
+      } catch {}
+    }
+    return false;
   }
   $("go").onclick = () => {
     if ($("go").disabled) return;
